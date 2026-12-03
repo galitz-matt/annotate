@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { DEFAULT_MODEL, DocStore, Settings } from "./types";
+import { DEFAULT_MODEL, DocStore, Provider, Settings } from "./types";
 
 export async function readFileBytes(path: string): Promise<Uint8Array> {
     const buf = await invoke<ArrayBuffer>("read_file", { path });
@@ -26,7 +26,7 @@ export async function saveDocStore(docId: string, store: DocStore): Promise<void
     await invoke("save_doc_store", { docId, data: JSON.stringify(store) });
 }
 
-const defaults: Settings = { model: DEFAULT_MODEL, claudePath: "", recent: [] };
+const defaults: Settings = { provider: "claude", model: DEFAULT_MODEL, claudePath: "", codexModel: "", codexPath: "", recent: [] };
 
 export async function loadSettings(): Promise<Settings> {
     const raw = await invoke<string | null>("load_settings");
@@ -42,8 +42,10 @@ export async function saveSettings(settings: Settings): Promise<void> {
     await invoke("save_settings", { data: JSON.stringify(settings) });
 }
 
-export async function claudeStatus(customPath: string): Promise<string | null> {
-    return invoke<string | null>("claude_status", { customPath: customPath || null });
+export type ProviderStatus = { version: string | null; login: string | null; signedIn: boolean | null };
+
+export async function aiStatus(provider: Provider, customPath: string): Promise<ProviderStatus> {
+    return invoke<ProviderStatus>("ai_status", { provider, customPath: customPath || null });
 }
 
 type ChatEvent =
@@ -51,9 +53,9 @@ type ChatEvent =
     | { type: "done" }
     | { type: "error"; message: string };
 
-/** Streams one Claude CLI turn. Resolves when finished; rejects with the CLI's error message. */
-export function claudeChat(
-    opts: { system: string; prompt: string; model: string; claudePath: string },
+/** Streams one CLI turn. Resolves when finished; rejects with the CLI's error message. */
+export function aiChat(
+    opts: { provider: Provider; system: string; prompt: string; model: string; path: string },
     onText: (chunk: string) => void,
     signal?: AbortSignal
 ): Promise<void> {
@@ -66,11 +68,12 @@ export function claudeChat(
             else reject(new Error(ev.message));
         };
         signal?.addEventListener("abort", () => {
-            invoke("claude_cancel", { requestId });
+            invoke("ai_cancel", { requestId });
         });
-        invoke("claude_chat", {
+        invoke("ai_chat", {
             requestId,
-            customPath: opts.claudePath || null,
+            provider: opts.provider,
+            customPath: opts.path || null,
             model: opts.model,
             system: opts.system,
             prompt: opts.prompt,

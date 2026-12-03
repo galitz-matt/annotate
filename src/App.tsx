@@ -9,7 +9,7 @@ import { OpenedDoc, openDocument } from "./lib/documents/load";
 import { DEFAULT_MODEL, Settings } from "./lib/types";
 
 function App() {
-    const [settings, setSettings] = useState<Settings>({ model: DEFAULT_MODEL, claudePath: "", recent: [] });
+    const [settings, setSettings] = useState<Settings>({ provider: "claude", model: DEFAULT_MODEL, claudePath: "", codexModel: "", codexPath: "", recent: [] });
     const settingsLoaded = useRef(false);
     const [opened, setOpened] = useState<OpenedDoc | null>(null);
     const [busy, setBusy] = useState(false);

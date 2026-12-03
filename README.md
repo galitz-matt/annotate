@@ -9,9 +9,14 @@ A desktop reader (macOS, Apple silicon) for PDF, EPUB and TXT files with notes a
 
 ## AI
 
-Ask AI runs your installed [Claude Code](https://code.claude.com) CLI (`claude -p`), so it uses whichever account you're signed in with there. Install it and run `claude` once to sign in; the app finds it automatically (Settings lets you pick a model alias or a custom path).
+Ask AI runs a command-line tool you already have installed and signed in, so it uses your existing subscription. Pick one in Settings:
 
-Each question is sent with: the highlighted passage and surrounding text, your other notes and AI conversations on the document, and passages elsewhere in the document found by keyword search. The CLI runs with tools, MCP servers, settings and session persistence disabled, in an empty temp directory.
+- **Claude (Claude Code)**: the [`claude` CLI](https://code.claude.com). Install it and run `claude` once to sign in.
+- **ChatGPT (Codex)**: OpenAI's `codex` CLI signed in with your ChatGPT account (`codex login`, then choose Sign in with ChatGPT). If you have the ChatGPT desktop app, Annotate finds the Codex CLI bundled inside it automatically.
+
+Each question is sent with: the highlighted passage and surrounding text, your other notes and AI conversations on the document, and passages elsewhere in the document found by keyword search.
+
+Both CLIs run in an empty temporary directory with plugins, MCP connectors and session saving turned off. Claude can have its tools fully disabled. Codex can't, so it runs in a read-only sandbox and Annotate stops the process and reports an error if Codex ever tries to run a command or tool. Codex returns whole messages rather than streaming word by word.
 
 ## Develop
 

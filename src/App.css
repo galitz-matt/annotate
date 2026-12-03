@@ -169,3 +169,7 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes page-loading-in { to { opacity: 1; } }
+
+.segmented { display: flex; gap: 4px; padding: 3px; background: var(--bg); border-radius: 8px; }
+.segmented button { flex: 1; border: none; background: none; color: var(--muted); }
+.segmented button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }

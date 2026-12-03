@@ -38,11 +38,19 @@ export type DocStore = {
     lastSection?: number;
 };
 
+export type Provider = "claude" | "codex";
+
 export type Settings = {
+    /** Which CLI Ask AI runs: the user's Claude Code login or their ChatGPT login via Codex. */
+    provider: Provider;
     /** Claude Code CLI model alias (sonnet, opus, haiku, ...). */
     model: string;
     /** Optional absolute path to the claude executable. */
     claudePath: string;
+    /** Codex model; blank uses the account's default. */
+    codexModel: string;
+    /** Optional absolute path to the codex executable. */
+    codexPath: string;
     recent: { path: string; title: string; openedAt: number }[];
 };
 

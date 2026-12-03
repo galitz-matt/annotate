@@ -84,10 +84,38 @@ fn save_settings(app: AppHandle, data: String) -> Result<(), String> {
     atomic_write(&data_dir(&app)?.join("settings.json"), &data, true)
 }
 
-/* ---------------------------------------------------------------- Claude CLI */
+/* ------------------------------------------------------------ AI CLI providers */
+
+#[derive(Clone, Copy, PartialEq)]
+enum Provider {
+    Claude,
+    Codex,
+}
+
+impl Provider {
+    fn parse(s: &str) -> Result<Self, String> {
+        match s {
+            "claude" => Ok(Self::Claude),
+            "codex" => Ok(Self::Codex),
+            other => Err(format!("unknown AI provider: {other}")),
+        }
+    }
+    fn binary(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            Self::Claude => "Claude Code",
+            Self::Codex => "Codex",
+        }
+    }
+}
 
 /// GUI apps on macOS don't inherit the shell PATH, so look in the usual install spots too.
-fn find_claude(custom: Option<&str>) -> Option<PathBuf> {
+fn find_binary(provider: Provider, custom: Option<&str>) -> Option<PathBuf> {
     if let Some(c) = custom.filter(|c| !c.trim().is_empty()) {
         let p = PathBuf::from(c.trim());
         return p.is_file().then_some(p);
@@ -95,33 +123,68 @@ fn find_claude(custom: Option<&str>) -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-        dirs.push(home.join(".local/bin"));
-        dirs.push(home.join(".claude/local"));
-        dirs.push(home.join(".npm-global/bin"));
-        dirs.push(home.join(".bun/bin"));
-        dirs.push(home.join(".nix-profile/bin"));
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    if let Some(home) = &home {
+        for d in [".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", ".nix-profile/bin"] {
+            dirs.push(home.join(d));
+        }
     }
     for d in ["/opt/homebrew/bin", "/usr/local/bin"] {
         dirs.push(PathBuf::from(d));
     }
-    dirs.into_iter().map(|d| d.join("claude")).find(|p| p.is_file())
+    // The ChatGPT desktop app ships its own Codex CLI that shares the user's ChatGPT sign-in.
+    if provider == Provider::Codex {
+        let rel = "ChatGPT.app/Contents/Resources/codex-cli/bin";
+        dirs.push(PathBuf::from("/Applications").join(rel));
+        if let Some(home) = &home {
+            dirs.push(home.join("Applications").join(rel));
+        }
+    }
+    dirs.into_iter().map(|d| d.join(provider.binary())).find(|p| p.is_file())
 }
 
-/// Returns the CLI version string, or None if the CLI can't be found/run.
-#[tauri::command]
-async fn claude_status(custom_path: Option<String>) -> Option<String> {
-    let bin = find_claude(custom_path.as_deref())?;
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProviderStatus {
+    /// CLI version string, or None if the CLI can't be found/run.
+    version: Option<String>,
+    /// Sign-in summary where the CLI can report it cheaply (Codex).
+    login: Option<String>,
+    /// False when the CLI reports it is not signed in.
+    signed_in: Option<bool>,
+}
+
+async fn run_quick(bin: &PathBuf, args: &[&str]) -> Option<(bool, String)> {
     let out = tokio::time::timeout(
-        Duration::from_secs(5),
-        Command::new(bin).arg("--version").kill_on_drop(true).output(),
+        Duration::from_secs(8),
+        Command::new(bin).args(args).kill_on_drop(true).output(),
     )
     .await
     .ok()?
     .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+    let mut text = String::from_utf8_lossy(&out.stdout).to_string();
+    text.push_str(&String::from_utf8_lossy(&out.stderr));
+    Some((out.status.success(), text.trim().to_string()))
+}
+
+#[tauri::command]
+async fn ai_status(provider: String, custom_path: Option<String>) -> Result<ProviderStatus, String> {
+    let provider = Provider::parse(&provider)?;
+    let none = ProviderStatus { version: None, login: None, signed_in: None };
+    let Some(bin) = find_binary(provider, custom_path.as_deref()) else { return Ok(none) };
+    let Some((ok, version)) = run_quick(&bin, &["--version"]).await else { return Ok(none) };
+    if !ok {
+        return Ok(none);
+    }
+    let (login, signed_in) = match provider {
+        Provider::Codex => match run_quick(&bin, &["login", "status"]).await {
+            // `codex login status` exits non-zero when signed out.
+            Some((ok, text)) => (Some(text), Some(ok)),
+            None => (None, None),
+        },
+        Provider::Claude => (None, None),
+    };
+    Ok(ProviderStatus { version: Some(version), login, signed_in })
 }
 
 #[derive(Clone, Serialize)]
@@ -135,56 +198,87 @@ enum ChatEvent {
 #[derive(Default)]
 struct ChatJobs(Mutex<HashMap<String, oneshot::Sender<()>>>);
 
-/// Runs one stateless `claude -p` turn (no tools, no session persistence) and streams text deltas.
+/// Runs one stateless, tool-less CLI turn and streams the answer back.
 #[tauri::command]
-async fn claude_chat(
+async fn ai_chat(
     jobs: State<'_, ChatJobs>,
     request_id: String,
+    provider: String,
     custom_path: Option<String>,
     model: String,
     system: String,
     prompt: String,
     on_event: Channel<ChatEvent>,
 ) -> Result<(), String> {
-    let Some(bin) = find_claude(custom_path.as_deref()) else {
+    let provider = Provider::parse(&provider)?;
+    let Some(bin) = find_binary(provider, custom_path.as_deref()) else {
         let _ = on_event.send(ChatEvent::Error {
-            message: "Claude Code CLI not found. Install it and sign in (see Settings).".into(),
+            message: format!("{} CLI not found. Install it and sign in (see Settings).", provider.label()),
         });
         return Ok(());
     };
 
     // Empty, throwaway working dir: the CLI has nothing to read even if a tool were enabled.
-    let cwd = std::env::temp_dir().join(format!("annotate-claude-{request_id}"));
+    let cwd = std::env::temp_dir().join(format!("annotate-ai-{request_id}"));
     std::fs::create_dir_all(&cwd).map_err(|e| e.to_string())?;
+    let cwd_str = cwd.to_string_lossy().to_string();
 
     let mut cmd = Command::new(bin);
-    cmd.args([
-        "-p",
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--include-partial-messages",
-        "--tools",
-        "",
-        "--strict-mcp-config",
-        "--no-session-persistence",
-        "--setting-sources",
-        "",
-        "--disable-slash-commands",
-    ])
-    .args(["--model", &model, "--system-prompt", &system])
-    .current_dir(&cwd)
-    .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1")
-    .stdin(Stdio::piped())
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped())
-    .kill_on_drop(true);
+    let stdin_text = match provider {
+        Provider::Claude => {
+            cmd.args([
+                "-p",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+                "--tools",
+                "",
+                "--strict-mcp-config",
+                "--no-session-persistence",
+                "--setting-sources",
+                "",
+                "--disable-slash-commands",
+            ])
+            .args(["--model", &model, "--system-prompt", &system])
+            .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
+            prompt
+        }
+        Provider::Codex => {
+            cmd.args([
+                "exec",
+                "--json",
+                "--ephemeral",
+                "--skip-git-repo-check",
+                "--ignore-user-config",
+                "--ignore-rules",
+                "-s",
+                "read-only",
+                "-C",
+                &cwd_str,
+            ]);
+            for f in ["apps", "plugins", "hooks", "computer_use", "browser_use", "in_app_browser"] {
+                cmd.args(["--disable", f]);
+            }
+            if !model.trim().is_empty() {
+                cmd.args(["-m", model.trim()]);
+            }
+            cmd.arg("-");
+            // Codex has no system-prompt flag, so the instructions lead the prompt.
+            format!("{system}\n\nDo not run commands or use any tools; answer only from the text below.\n\n---\n\n{prompt}")
+        }
+    };
+    cmd.current_dir(&cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
             let _ = std::fs::remove_dir_all(&cwd);
-            let _ = on_event.send(ChatEvent::Error { message: format!("Could not start claude: {e}") });
+            let _ = on_event.send(ChatEvent::Error { message: format!("Could not start {}: {e}", provider.label()) });
             return Ok(());
         }
     };
@@ -194,7 +288,7 @@ async fn claude_chat(
 
     // Prompt goes over stdin so large passages never hit argv limits.
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(prompt.as_bytes()).await;
+        let _ = stdin.write_all(stdin_text.as_bytes()).await;
         drop(stdin);
     }
     let stdout = child.stdout.take().unwrap();
@@ -209,6 +303,7 @@ async fn claude_chat(
     let mut failure: Option<String> = None;
     let mut streamed = false;
     let mut cancelled = false;
+    let mut finished = false;
 
     loop {
         tokio::select! {
@@ -216,46 +311,90 @@ async fn claude_chat(
             line = lines.next_line() => {
                 let Ok(Some(line)) = line else { break };
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
-                match v["type"].as_str() {
-                    Some("stream_event") => {
-                        let d = &v["event"]["delta"];
-                        if v["event"]["type"] == "content_block_delta" && d["type"] == "text_delta" {
-                            if let Some(t) = d["text"].as_str() {
-                                streamed = true;
-                                let _ = on_event.send(ChatEvent::Text { text: t.to_string() });
+                match provider {
+                    Provider::Claude => match v["type"].as_str() {
+                        Some("stream_event") => {
+                            let d = &v["event"]["delta"];
+                            if v["event"]["type"] == "content_block_delta" && d["type"] == "text_delta" {
+                                if let Some(t) = d["text"].as_str() {
+                                    streamed = true;
+                                    let _ = on_event.send(ChatEvent::Text { text: t.to_string() });
+                                }
                             }
                         }
-                    }
-                    Some("result") => {
-                        if v["is_error"].as_bool().unwrap_or(false) {
-                            failure = Some(v["result"].as_str().unwrap_or("Claude returned an error").to_string());
-                        } else if !streamed {
-                            if let Some(t) = v["result"].as_str() {
-                                let _ = on_event.send(ChatEvent::Text { text: t.to_string() });
+                        Some("result") => {
+                            if v["is_error"].as_bool().unwrap_or(false) {
+                                failure = Some(v["result"].as_str().unwrap_or("Claude returned an error").to_string());
+                            } else if !streamed {
+                                if let Some(t) = v["result"].as_str() {
+                                    let _ = on_event.send(ChatEvent::Text { text: t.to_string() });
+                                }
                             }
                         }
-                    }
-                    _ => {}
+                        _ => {}
+                    },
+                    Provider::Codex => match v["type"].as_str() {
+                        Some("item.started") | Some("item.completed") => {
+                            let item = &v["item"];
+                            match item["type"].as_str() {
+                                Some("agent_message") if v["type"] == "item.completed" => {
+                                    if let Some(t) = item["text"].as_str() {
+                                        // Codex delivers whole messages; separate multiples.
+                                        let text = if streamed { format!("\n\n{t}") } else { t.to_string() };
+                                        streamed = true;
+                                        let _ = on_event.send(ChatEvent::Text { text });
+                                    }
+                                }
+                                // Reasoning summaries and plain messages are fine; anything that acts is not.
+                                Some("agent_message") | Some("reasoning") | None => {}
+                                Some(other) => {
+                                    failure = Some(format!(
+                                        "Codex tried to use a tool ({other}), which Annotate doesn't allow. Try asking again."
+                                    ));
+                                    break;
+                                }
+                            }
+                        }
+                        Some("turn.failed") => {
+                            failure = Some(
+                                v["error"]["message"].as_str().unwrap_or("Codex reported a failure").to_string(),
+                            );
+                        }
+                        Some("error") => {
+                            // Codex also emits transient "reconnecting" errors; only keep the latest.
+                            failure = Some(v["message"].as_str().unwrap_or("Codex reported an error").to_string());
+                        }
+                        Some("turn.completed") => {
+                            finished = true;
+                            failure = None;
+                        }
+                        _ => {}
+                    },
                 }
             }
         }
     }
 
     jobs.0.lock().unwrap().remove(&request_id);
-    if cancelled {
+    if cancelled || (failure.is_some() && provider == Provider::Codex && !finished) {
         let _ = child.kill().await;
     } else {
         let status = child.wait().await.ok();
         if failure.is_none() && !status.map(|s| s.success()).unwrap_or(false) {
             let err = stderr_task.await.unwrap_or_default();
             failure = Some(if err.trim().is_empty() {
-                "Claude exited unexpectedly. Check that you're signed in (run `claude` in a terminal).".into()
+                format!(
+                    "{} exited unexpectedly. Check that you're signed in (run `{}` in a terminal).",
+                    provider.label(),
+                    provider.binary()
+                )
             } else {
                 err.trim().to_string()
             });
         }
     }
     let _ = std::fs::remove_dir_all(&cwd);
+    // Always finish the stream (also on cancel) so the frontend's promise settles.
     let _ = on_event.send(match failure {
         Some(message) => ChatEvent::Error { message },
         None => ChatEvent::Done,
@@ -264,7 +403,7 @@ async fn claude_chat(
 }
 
 #[tauri::command]
-fn claude_cancel(jobs: State<'_, ChatJobs>, request_id: String) {
+fn ai_cancel(jobs: State<'_, ChatJobs>, request_id: String) {
     if let Some(tx) = jobs.0.lock().unwrap().remove(&request_id) {
         let _ = tx.send(());
     }
@@ -281,9 +420,9 @@ pub fn run() {
             save_doc_store,
             load_settings,
             save_settings,
-            claude_status,
-            claude_chat,
-            claude_cancel
+            ai_status,
+            ai_chat,
+            ai_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "pdfjs-dist/web/pdf_viewer.css";
-import { PDFJS } from "../pdfjs";
+import type { PDFJS } from "../pdfjs";
+import { TextLayerBuilder } from "../pdfviewer";
 import type { PageSize } from "../lib/documents/types";
 
 export type RegisterRoot = (section: number, el: HTMLElement | null) => void;
@@ -128,7 +129,7 @@ function PdfPageContent({
     useEffect(() => {
         let cancelled = false;
         let renderTask: PDFJS.RenderTask | null = null;
-        let textLayer: InstanceType<typeof PDFJS.TextLayer> | null = null;
+        let textLayer: InstanceType<typeof TextLayerBuilder> | null = null;
 
         (async () => {
             const page = await pdf.getPage(index + 1);
@@ -151,14 +152,13 @@ function PdfPageContent({
                 transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
             });
 
-            const layer = document.createElement("div");
-            layer.className = "textLayer";
+            // pdf.js's own text layer builder: besides placing the text it adds the "end of content"
+            // element and selection handling that stop drag-selections from jumping across the page.
+            textLayer = new TextLayerBuilder({ pdfPage: page });
+            await Promise.all([renderTask.promise, textLayer.render({ viewport } as Parameters<TextLayerBuilder["render"]>[0])]);
+            if (cancelled) return;
+            const layer = textLayer.div;
             layer.dataset.section = String(index);
-            const textContent = await page.getTextContent();
-            if (cancelled) return;
-            textLayer = new PDFJS.TextLayer({ textContentSource: textContent, container: layer, viewport });
-            await Promise.all([renderTask.promise, textLayer.render()]);
-            if (cancelled) return;
 
             hostRef.current?.replaceChildren(canvas, layer);
             registerRef.current(index, layer);
