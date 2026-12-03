@@ -9,7 +9,10 @@ type Base = {
     sectionText: (index: number) => Promise<string>;
 };
 
-export type PdfDoc = Base & { kind: "pdf"; pdf: PDFJS.PDFDocumentProxy };
+export type PageSize = { width: number; height: number };
+
+/** pageSizes are displayed sizes (rotation applied) at scale 1, measured up front so layout never shifts. */
+export type PdfDoc = Base & { kind: "pdf"; pdf: PDFJS.PDFDocumentProxy; pageSizes: PageSize[] };
 export type EpubDoc = Base & { kind: "epub"; chapters: { title: string; html: string }[] };
 export type TxtDoc = Base & { kind: "txt"; chunks: string[] };
 export type LoadedDoc = PdfDoc | EpubDoc | TxtDoc;

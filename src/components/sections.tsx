@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { PDFJS } from "../pdfjs";
+import type { PageSize } from "../lib/documents/types";
 
 export type RegisterRoot = (section: number, el: HTMLElement | null) => void;
 
@@ -36,8 +37,6 @@ export function EpubSection({ index, html, register }: { index: number; html: st
 }
 
 /* ------------------------------------------------------------------------ PDF */
-
-export type PageSize = { width: number; height: number };
 
 type PdfSectionProps = {
     index: number;

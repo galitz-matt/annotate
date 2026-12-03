@@ -15,21 +15,27 @@ export function Reader({ opened, settings }: { opened: OpenedDoc; settings: Sett
     const chat = useChat({ doc, index, settings, annotations, update });
 
     const isPdf = doc.kind === "pdf";
-    const [zoom, setZoom] = useState(isPdf ? 1.25 : 1);
+    // Estimate of the fitted zoom (window minus the 360px sidebar), refined from the real pane width below.
+    const [zoom, setZoom] = useState(() => {
+        if (doc.kind !== "pdf") return 1;
+        const widest = Math.max(...doc.pageSizes.slice(0, 20).map((p) => p.width));
+        return Math.min(3, Math.max(0.5, Math.round(((window.innerWidth - 360 - 32) / widest) * 100) / 100));
+    });
+    // PDFs open fitted to the pane width and stay fitted (also when the sidebar toggles or the window resizes)
+    // until the user zooms by hand.
+    const [fit, setFit] = useState(isPdf);
+    const scrollRef = useRef<HTMLDivElement>(null);
     const [sidebar, setSidebar] = useState(true);
     const [activeId, setActiveId] = useState<string | null>(null);
     const [nav, setNav] = useState<NavTarget | null>(null);
     const nonce = useRef(0);
+    // The saved position is applied as the viewer first mounts, so it opens already scrolled there.
+    // Frozen when loading finishes: later scrolling updates lastSection and must not re-trigger it.
+    const restoreRef = useRef<NavTarget | null | undefined>(undefined);
+    if (store.loaded && restoreRef.current === undefined) {
+        restoreRef.current = store.lastSection ? { section: store.lastSection, nonce: 0 } : null;
+    }
     const active = annotations.find((a) => a.id === activeId) ?? null;
-
-    // Resume where the reader left off.
-    const restored = useRef(false);
-    useEffect(() => {
-        if (store.loaded && !restored.current) {
-            restored.current = true;
-            if (store.lastSection) setNav({ section: store.lastSection, nonce: ++nonce.current });
-        }
-    }, [store.loaded, store.lastSection]);
 
     /** Empty drafts (a note nobody wrote, a chat nobody started) are discarded when left. */
     const leave = useCallback(() => {
@@ -62,6 +68,28 @@ export function Reader({ opened, settings }: { opened: OpenedDoc; settings: Sett
         setActiveId(null);
     };
 
+    useEffect(() => {
+        const el = scrollRef.current;
+        if (!fit || doc.kind !== "pdf" || !el) return;
+        const apply = () => {
+            // Fit the widest of the first pages (spreads are usually uniform); 32px = column padding.
+            const widest = Math.max(...doc.pageSizes.slice(0, 20).map((p) => p.width));
+            const z = Math.round(((el.clientWidth - 32) / widest) * 100) / 100;
+            if (z > 0.2) setZoom(Math.min(3, Math.max(0.5, z)));
+        };
+        apply();
+        let t: number | undefined;
+        const ro = new ResizeObserver(() => {
+            window.clearTimeout(t);
+            t = window.setTimeout(apply, 150); // don't re-render every page on each resize frame
+        });
+        ro.observe(el);
+        return () => {
+            ro.disconnect();
+            window.clearTimeout(t);
+        };
+    }, [fit, doc, store.loaded]);
+
     const clampZoom = (z: number) => Math.min(isPdf ? 3 : 2, Math.max(isPdf ? 0.5 : 0.7, Math.round(z * 100) / 100));
     const step = isPdf ? 0.25 : 0.1;
 
@@ -72,29 +100,39 @@ export function Reader({ opened, settings }: { opened: OpenedDoc; settings: Sett
                     {doc.title}
                 </span>
                 <div className="bar-actions">
-                    <button onClick={() => setZoom((z) => clampZoom(z - step))} title="Zoom out">
+                    <button onClick={() => { setFit(false); setZoom((z) => clampZoom(z - step)); }} title="Zoom out">
                         −
                     </button>
                     <span className="zoom-label">{Math.round(zoom * 100)}%</span>
-                    <button onClick={() => setZoom((z) => clampZoom(z + step))} title="Zoom in">
+                    <button onClick={() => { setFit(false); setZoom((z) => clampZoom(z + step)); }} title="Zoom in">
                         +
                     </button>
+                    {isPdf && (
+                        <button onClick={() => setFit(true)} className={fit ? "on" : ""} title="Fit page width">
+                            Fit width
+                        </button>
+                    )}
                     <button onClick={() => setSidebar((s) => !s)} className={sidebar ? "on" : ""}>
                         Annotations{annotations.length ? ` (${annotations.length})` : ""}
                     </button>
                 </div>
             </div>
             <div className="reader-body">
+                {!store.loaded ? (
+                    <div className="doc-scroll doc-loading">Loading…</div>
+                ) : (
                 <DocumentView
                     doc={doc}
                     annotations={annotations}
                     activeId={activeId}
                     zoom={zoom}
-                    nav={nav}
+                    scrollRef={scrollRef}
+                    nav={nav ?? restoreRef.current ?? null}
                     onCreate={create}
                     onOpenAnnotation={open}
                     onProgress={store.setProgress}
                 />
+                )}
                 {sidebar && (
                     <aside className="sidebar">
                         {active ? (

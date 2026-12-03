@@ -1,5 +1,20 @@
 import { PDFJS } from "../../pdfjs";
-import { PdfDoc } from "./types";
+import { PageSize, PdfDoc } from "./types";
+
+/** Page boxes are cheap to read (~10ms for hundreds of pages), so measure them all before showing the document. */
+async function measurePages(pdf: PDFJS.PDFDocumentProxy): Promise<PageSize[]> {
+    const sizes: PageSize[] = new Array(pdf.numPages);
+    let next = 0;
+    await Promise.all(
+        Array.from({ length: 8 }, async () => {
+            for (let i = next++; i < pdf.numPages; i = next++) {
+                const v = (await pdf.getPage(i + 1)).getViewport({ scale: 1 });
+                sizes[i] = { width: v.width, height: v.height };
+            }
+        })
+    );
+    return sizes;
+}
 
 export async function loadPdf(bytes: Uint8Array, fallbackTitle: string): Promise<PdfDoc> {
     // pdf.js transfers the buffer to its worker, so hand it a copy.
@@ -12,11 +27,13 @@ export async function loadPdf(bytes: Uint8Array, fallbackTitle: string): Promise
     } catch {
         /* metadata is optional */
     }
+    const pageSizes = await measurePages(pdf);
     const cache = new Map<number, Promise<string>>();
     return {
         kind: "pdf",
         title,
         pdf,
+        pageSizes,
         sectionCount: pdf.numPages,
         sectionLabel: (i) => `Page ${i + 1}`,
         sectionText: (i) => {

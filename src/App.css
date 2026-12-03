@@ -154,3 +154,5 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 .status { padding: 6px 10px; border-radius: 6px; background: var(--bg); }
 .status.good { color: #2e8b57; }
 .status.bad { color: var(--danger); }
+
+.doc-loading { display: flex; align-items: center; justify-content: center; color: var(--muted); }

@@ -4,9 +4,7 @@ import type { LoadedDoc } from "../lib/documents/types";
 import { clearHighlights, paintHighlights } from "../lib/highlights";
 import { Anchor, Annotation } from "../lib/types";
 import { SelectionMenu } from "./SelectionMenu";
-import { EpubSection, PageSize, PdfSection, TxtSection } from "./sections";
-
-const FALLBACK_SIZE: PageSize = { width: 612, height: 792 };
+import { EpubSection, PdfSection, TxtSection } from "./sections";
 
 export type NavTarget = { section: number; start?: number; end?: number; nonce: number };
 
@@ -15,38 +13,17 @@ type Props = {
     annotations: Annotation[];
     activeId: string | null;
     zoom: number;
+    scrollRef: React.RefObject<HTMLDivElement | null>;
     nav: NavTarget | null;
     onCreate: (kind: "note" | "ai", anchor: Anchor) => void;
     onOpenAnnotation: (id: string) => void;
     onProgress: (section: number) => void;
 };
 
-export function DocumentView({ doc, annotations, activeId, zoom, nav, onCreate, onOpenAnnotation, onProgress }: Props) {
-    const scrollRef = useRef<HTMLDivElement>(null);
+export function DocumentView({ doc, annotations, activeId, zoom, scrollRef, nav, onCreate, onOpenAnnotation, onProgress }: Props) {
     const roots = useRef(new Map<number, HTMLElement>());
     const [rev, setRev] = useState(0);
     const [menu, setMenu] = useState<{ x: number; y: number; anchor: Anchor } | null>(null);
-    const [sizes, setSizes] = useState<PageSize[]>([]);
-
-    // Measure every page up front (in small batches) so the scroll height is right from the start
-    // and pages never jump when they load.
-    useEffect(() => {
-        if (doc.kind !== "pdf") return;
-        let live = true;
-        setSizes([]);
-        (async () => {
-            const out: PageSize[] = [];
-            for (let i = 0; i < doc.sectionCount && live; i++) {
-                const v = (await doc.pdf.getPage(i + 1)).getViewport({ scale: 1 });
-                out.push({ width: v.width, height: v.height });
-                if (i === 0 || out.length % 25 === 0 || i === doc.sectionCount - 1) setSizes(out.slice());
-            }
-        })().catch((e) => console.error("Measuring pages failed:", e));
-        return () => {
-            live = false;
-        };
-    }, [doc]);
-
     // Pages register/unregister as they render. Coalesce into at most one repaint per frame, and
     // only when the registry actually changed.
     const frame = useRef(0);
@@ -62,6 +39,17 @@ export function DocumentView({ doc, annotations, activeId, zoom, nav, onCreate, 
         }
     }, []);
     useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+    // Keep the reader on the same content when the zoom changes (page heights scale with it).
+    const prevZoom = useRef(zoom);
+    useLayoutEffect(() => {
+        const el = scrollRef.current;
+        if (el && doc.kind === "pdf" && prevZoom.current !== zoom) {
+            el.scrollTop *= zoom / prevZoom.current;
+            el.scrollLeft *= zoom / prevZoom.current;
+        }
+        prevZoom.current = zoom;
+    }, [zoom, doc.kind, scrollRef]);
 
     /* ------------------------------------------------------------ highlights */
     useLayoutEffect(() => {
@@ -138,7 +126,7 @@ export function DocumentView({ doc, annotations, activeId, zoom, nav, onCreate, 
 
     /* ------------------------------------------------------------ navigation */
     const pendingNav = useRef<NavTarget | null>(null);
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!nav) return;
         pendingNav.current = nav;
         scrollRef.current
@@ -199,7 +187,7 @@ export function DocumentView({ doc, annotations, activeId, zoom, nav, onCreate, 
                         index={i}
                         pdf={doc.pdf}
                         scale={zoom}
-                        size={sizes[i] ?? sizes[sizes.length - 1] ?? FALLBACK_SIZE}
+                        size={doc.pageSizes[i]}
                         scrollRef={scrollRef}
                         register={register}
                     />

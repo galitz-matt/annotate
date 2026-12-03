@@ -47,12 +47,12 @@ beforeEach(() => {
 describe("pdf page rendering", () => {
     test("each page renders once, and once more per zoom change", async () => {
         const { DocumentView } = await import("./DocumentView");
-        const doc: any = { kind: "pdf", pdf: fakePdf, sectionCount: PAGES, title: "t", sectionLabel: String, sectionText: async () => "" };
+        const doc: any = { kind: "pdf", pdf: fakePdf, sectionCount: PAGES, pageSizes: Array.from({ length: PAGES }, () => ({ width: 600, height: 800 })), title: "t", sectionLabel: String, sectionText: async () => "" };
         const host = document.createElement("div");
         document.body.append(host);
         const root = createRoot(host);
         const view = (zoom: number) => (
-            <DocumentView doc={doc} annotations={[]} activeId={null} zoom={zoom} nav={null} onCreate={() => {}} onOpenAnnotation={() => {}} onProgress={() => {}} />
+            <DocumentView doc={doc} annotations={[]} activeId={null} zoom={zoom} scrollRef={{ current: null }} nav={null} onCreate={() => {}} onOpenAnnotation={() => {}} onProgress={() => {}} />
         );
         const settle = async () => {
             for (let i = 0; i < 15; i++) await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
