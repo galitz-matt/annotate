@@ -17,9 +17,11 @@ Each question is sent with: the highlighted passage and surrounding text, your o
 
 ```sh
 bun install
-bun run tauri dev      # run
+scripts/dev.sh start   # dev instance in the background (also: stop | restart | status | logs)
 bun test               # unit tests (anchoring, EPUB parsing, search)
 bun run tauri build --target aarch64-apple-darwin   # .app + .dmg in src-tauri/target/.../bundle
 ```
+
+The dev instance hot-reloads frontend edits and rebuilds/relaunches on Rust edits, so you never need to reinstall the dmg between changes. It shares its data folder with the installed app, so your annotations show up in both. Each script is also available as `bun run dev:start`, `dev:stop`, and so on.
 
 Requires macOS 14.2+ (CSS Custom Highlight API in WKWebView), Rust, and bun.
