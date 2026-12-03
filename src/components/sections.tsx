@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { PDFJS } from "../pdfjs";
 
@@ -43,83 +43,84 @@ type PdfSectionProps = {
     index: number;
     pdf: PDFJS.PDFDocumentProxy;
     scale: number;
-    /** Size at scale 1 of a typical page, used for placeholders before the page loads. */
-    defaultSize: PageSize;
+    /** Page size at scale 1 (exact once measured, a guess before). */
+    size: PageSize;
+    /** The scrolling container, so "near the viewport" is measured against it. */
+    scrollRef: React.RefObject<HTMLElement | null>;
     register: RegisterRoot;
 };
 
-export function PdfSection({ index, pdf, scale, defaultSize, register }: PdfSectionProps) {
+/**
+ * One PDF page. Memoised: the parent re-renders for unrelated reasons (highlights, menu), and a
+ * page must never re-render, let alone repaint, because of that.
+ */
+export const PdfSection = memo(function PdfSection({ index, pdf, scale, size, scrollRef, register }: PdfSectionProps) {
     const wrapRef = useRef<HTMLDivElement>(null);
     const [near, setNear] = useState(false);
-    const [size, setSize] = useState<PageSize | null>(null);
 
-    // Only keep pages near the viewport rendered; far pages are just sized placeholders.
+    // Keep pages within a few screens of the viewport rendered; far pages are cheap placeholders.
     useEffect(() => {
         const el = wrapRef.current;
         if (!el) return;
-        const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "1500px 0px" });
+        const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), {
+            root: scrollRef.current,
+            rootMargin: "2500px 0px",
+        });
         io.observe(el);
         return () => io.disconnect();
-    }, []);
-
-    const w = (size?.width ?? defaultSize.width) * scale;
-    const h = (size?.height ?? defaultSize.height) * scale;
+    }, [scrollRef]);
 
     return (
         <div
             ref={wrapRef}
             className="section pdf-section"
             data-section-wrap={index}
-            style={{ width: w, height: h, ["--scale-factor" as string]: scale, ["--total-scale-factor" as string]: scale }}
+            style={{
+                width: size.width * scale,
+                height: size.height * scale,
+                ["--scale-factor" as string]: scale,
+                ["--total-scale-factor" as string]: scale,
+            }}
         >
-            {near && (
-                <PdfPageContent
-                    index={index}
-                    pdf={pdf}
-                    scale={scale}
-                    register={register}
-                    onSize={(s) => setSize((prev) => (prev && prev.width === s.width && prev.height === s.height ? prev : s))}
-                />
-            )}
+            {near && <PdfPageContent index={index} pdf={pdf} scale={scale} register={register} />}
         </div>
     );
-}
+});
 
 function PdfPageContent({
     index,
     pdf,
     scale,
     register,
-    onSize,
 }: {
     index: number;
     pdf: PDFJS.PDFDocumentProxy;
     scale: number;
     register: RegisterRoot;
-    onSize: (s: PageSize) => void;
 }) {
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const textRef = useRef<HTMLDivElement>(null);
+    const hostRef = useRef<HTMLDivElement>(null);
+    const registerRef = useRef(register);
+    registerRef.current = register;
+
+    // The page is only unregistered when it really goes away, not on every re-render (zoom).
+    useEffect(() => () => registerRef.current(index, null), [index]);
 
     useEffect(() => {
         let cancelled = false;
         let renderTask: PDFJS.RenderTask | null = null;
         let textLayer: InstanceType<typeof PDFJS.TextLayer> | null = null;
-        const canvas = canvasRef.current!;
-        const container = textRef.current!;
 
         (async () => {
             const page = await pdf.getPage(index + 1);
             if (cancelled) return;
-            const base = page.getViewport({ scale: 1 });
-            onSize({ width: base.width, height: base.height });
             const viewport = page.getViewport({ scale });
 
+            // Build the new canvas and text layer off-screen and swap them in when both are ready,
+            // so the previous version stays visible (no white flash) while a page re-renders.
+            const canvas = document.createElement("canvas");
             const dpr = window.devicePixelRatio || 1;
             canvas.width = Math.floor(viewport.width * dpr);
             canvas.height = Math.floor(viewport.height * dpr);
-            canvas.style.width = `${viewport.width}px`;
-            canvas.style.height = `${viewport.height}px`;
             const ctx = canvas.getContext("2d");
             if (!ctx) throw new Error("Could not get 2D canvas context");
 
@@ -129,15 +130,18 @@ function PdfPageContent({
                 viewport,
                 transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
             });
+
+            const layer = document.createElement("div");
+            layer.className = "textLayer";
+            layer.dataset.section = String(index);
             const textContent = await page.getTextContent();
             if (cancelled) return;
-            container.replaceChildren();
-            textLayer = new PDFJS.TextLayer({ textContentSource: textContent, container, viewport });
-            await textLayer.render();
+            textLayer = new PDFJS.TextLayer({ textContentSource: textContent, container: layer, viewport });
+            await Promise.all([renderTask.promise, textLayer.render()]);
             if (cancelled) return;
-            // Text exists now, so annotations on this page can be painted.
-            register(index, container);
-            await renderTask.promise;
+
+            hostRef.current?.replaceChildren(canvas, layer);
+            registerRef.current(index, layer);
         })().catch((e) => {
             if (e?.name !== "RenderingCancelledException" && !cancelled) console.error(`PDF page ${index + 1}:`, e);
         });
@@ -146,14 +150,8 @@ function PdfPageContent({
             cancelled = true;
             renderTask?.cancel();
             textLayer?.cancel();
-            register(index, null);
         };
-    }, [pdf, index, scale, register, onSize]);
+    }, [pdf, index, scale]);
 
-    return (
-        <>
-            <canvas ref={canvasRef} />
-            <div ref={textRef} className="textLayer" data-section={index} />
-        </>
-    );
+    return <div ref={hostRef} className="pdf-page-host" />;
 }

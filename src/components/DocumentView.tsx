@@ -6,6 +6,8 @@ import { Anchor, Annotation } from "../lib/types";
 import { SelectionMenu } from "./SelectionMenu";
 import { EpubSection, PageSize, PdfSection, TxtSection } from "./sections";
 
+const FALLBACK_SIZE: PageSize = { width: 612, height: 792 };
+
 export type NavTarget = { section: number; start?: number; end?: number; nonce: number };
 
 type Props = {
@@ -24,25 +26,42 @@ export function DocumentView({ doc, annotations, activeId, zoom, nav, onCreate, 
     const roots = useRef(new Map<number, HTMLElement>());
     const [rev, setRev] = useState(0);
     const [menu, setMenu] = useState<{ x: number; y: number; anchor: Anchor } | null>(null);
-    const [defaultSize, setDefaultSize] = useState<PageSize>({ width: 612, height: 792 });
+    const [sizes, setSizes] = useState<PageSize[]>([]);
 
+    // Measure every page up front (in small batches) so the scroll height is right from the start
+    // and pages never jump when they load.
     useEffect(() => {
         if (doc.kind !== "pdf") return;
         let live = true;
-        doc.pdf.getPage(1).then((p) => {
-            const v = p.getViewport({ scale: 1 });
-            if (live) setDefaultSize({ width: v.width, height: v.height });
-        });
+        setSizes([]);
+        (async () => {
+            const out: PageSize[] = [];
+            for (let i = 0; i < doc.sectionCount && live; i++) {
+                const v = (await doc.pdf.getPage(i + 1)).getViewport({ scale: 1 });
+                out.push({ width: v.width, height: v.height });
+                if (i === 0 || out.length % 25 === 0 || i === doc.sectionCount - 1) setSizes(out.slice());
+            }
+        })().catch((e) => console.error("Measuring pages failed:", e));
         return () => {
             live = false;
         };
     }, [doc]);
 
+    // Pages register/unregister as they render. Coalesce into at most one repaint per frame, and
+    // only when the registry actually changed.
+    const frame = useRef(0);
     const register = useCallback((section: number, el: HTMLElement | null) => {
+        if (el ? roots.current.get(section) === el : !roots.current.has(section)) return;
         if (el) roots.current.set(section, el);
         else roots.current.delete(section);
-        setRev((r) => r + 1);
+        if (!frame.current) {
+            frame.current = requestAnimationFrame(() => {
+                frame.current = 0;
+                setRev((r) => r + 1);
+            });
+        }
     }, []);
+    useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
     /* ------------------------------------------------------------ highlights */
     useLayoutEffect(() => {
@@ -174,7 +193,17 @@ export function DocumentView({ doc, annotations, activeId, zoom, nav, onCreate, 
     const sections = Array.from({ length: doc.sectionCount }, (_, i) => {
         switch (doc.kind) {
             case "pdf":
-                return <PdfSection key={i} index={i} pdf={doc.pdf} scale={zoom} defaultSize={defaultSize} register={register} />;
+                return (
+                    <PdfSection
+                        key={i}
+                        index={i}
+                        pdf={doc.pdf}
+                        scale={zoom}
+                        size={sizes[i] ?? sizes[sizes.length - 1] ?? FALLBACK_SIZE}
+                        scrollRef={scrollRef}
+                        register={register}
+                    />
+                );
             case "epub":
                 return <EpubSection key={i} index={i} html={doc.chapters[i].html} register={register} />;
             case "txt":

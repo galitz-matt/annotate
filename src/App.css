@@ -87,7 +87,7 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 
 .section { position: relative; }
 .pdf-section { background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); flex-shrink: 0; }
-.pdf-section canvas { display: block; }
+.pdf-page-host, .pdf-page-host canvas { display: block; width: 100%; height: 100%; }
 .pdf-section .textLayer { position: absolute; inset: 0; }
 
 .txt-section, .epub-section {
