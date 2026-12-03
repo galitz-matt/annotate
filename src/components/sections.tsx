@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { PDFJS } from "../pdfjs";
 import type { PageSize } from "../lib/documents/types";
@@ -56,6 +56,12 @@ type PdfSectionProps = {
 export const PdfSection = memo(function PdfSection({ index, pdf, scale, size, scrollRef, register }: PdfSectionProps) {
     const wrapRef = useRef<HTMLDivElement>(null);
     const [near, setNear] = useState(false);
+    // False until this page's canvas and text layer are on screen; drives the loading indicator.
+    const [ready, setReady] = useState(false);
+    const markReady = useCallback(() => setReady(true), []);
+    useEffect(() => {
+        if (!near) setReady(false);
+    }, [near]);
 
     // Keep pages within a few screens of the viewport rendered; far pages are cheap placeholders.
     useEffect(() => {
@@ -86,7 +92,13 @@ export const PdfSection = memo(function PdfSection({ index, pdf, scale, size, sc
                 ["--scale-round-y" as string]: "1px",
             }}
         >
-            {near && <PdfPageContent index={index} pdf={pdf} scale={scale} register={register} />}
+            {!ready && (
+                <div className="page-loading" aria-label={`Loading page ${index + 1}`}>
+                    <span className="spinner" />
+                    <span>Page {index + 1}</span>
+                </div>
+            )}
+            {near && <PdfPageContent index={index} pdf={pdf} scale={scale} register={register} onReady={markReady} />}
         </div>
     );
 });
@@ -96,15 +108,19 @@ function PdfPageContent({
     pdf,
     scale,
     register,
+    onReady,
 }: {
     index: number;
     pdf: PDFJS.PDFDocumentProxy;
     scale: number;
     register: RegisterRoot;
+    onReady: () => void;
 }) {
     const hostRef = useRef<HTMLDivElement>(null);
     const registerRef = useRef(register);
     registerRef.current = register;
+    const onReadyRef = useRef(onReady);
+    onReadyRef.current = onReady;
 
     // The page is only unregistered when it really goes away, not on every re-render (zoom).
     useEffect(() => () => registerRef.current(index, null), [index]);
@@ -146,6 +162,7 @@ function PdfPageContent({
 
             hostRef.current?.replaceChildren(canvas, layer);
             registerRef.current(index, layer);
+            onReadyRef.current();
         })().catch((e) => {
             if (e?.name !== "RenderingCancelledException" && !cancelled) console.error(`PDF page ${index + 1}:`, e);
         });

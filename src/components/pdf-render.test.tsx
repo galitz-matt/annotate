@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 
 let renders = 0;
+let gate: Promise<void> = Promise.resolve();
 const PAGES = 6;
 
 mock.module("../pdfjs", () => ({
@@ -27,7 +28,7 @@ const fakePdf = {
         getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
         render: () => {
             renders++;
-            return { promise: Promise.resolve(), cancel() {} };
+            return { promise: gate, cancel() {} };
         },
         getTextContent: async () => ({ items: [] }),
     }),
@@ -35,6 +36,7 @@ const fakePdf = {
 
 beforeEach(() => {
     renders = 0;
+    gate = Promise.resolve();
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     (globalThis as any).IntersectionObserver = class {
         constructor(public cb: (e: { isIntersecting: boolean }[]) => void) {}
@@ -63,6 +65,8 @@ describe("pdf page rendering", () => {
         // Before the fix this loop re-rendered every page continuously ("Maximum update depth exceeded").
         expect(renders).toBe(PAGES);
         expect(host.querySelectorAll(".textLayer").length).toBe(PAGES);
+        // The loading indicator is gone once every page has drawn.
+        expect(host.querySelectorAll(".page-loading").length).toBe(0);
         // pdf.js sizes (and rotates) its text layer from these; without them it misaligns on rotated pages.
         const wrap = host.querySelector(".pdf-section") as HTMLElement;
         for (const v of ["--scale-round-x", "--scale-round-y", "--total-scale-factor"]) {
@@ -74,5 +78,23 @@ describe("pdf page rendering", () => {
         await settle();
         expect(renders).toBe(PAGES * 2);
         expect(host.querySelectorAll("canvas").length).toBe(PAGES);
+    });
+
+    test("shows a loading indicator per page until it has drawn", async () => {
+        const { DocumentView } = await import("./DocumentView");
+        let release!: () => void;
+        gate = new Promise<void>((r) => (release = r));
+        const doc: any = { kind: "pdf", pdf: fakePdf, sectionCount: 3, pageSizes: Array.from({ length: 3 }, () => ({ width: 600, height: 800 })), title: "t", sectionLabel: String, sectionText: async () => "" };
+        const host = document.createElement("div");
+        document.body.append(host);
+        const root = createRoot(host);
+        await act(async () => root.render(<DocumentView doc={doc} annotations={[]} activeId={null} zoom={1} scrollRef={{ current: null }} nav={null} onCreate={() => {}} onOpenAnnotation={() => {}} onProgress={() => {}} />));
+        for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+        expect(host.querySelectorAll(".page-loading").length).toBe(3);
+        expect(host.textContent).toContain("Page 2");
+
+        release();
+        for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+        expect(host.querySelectorAll(".page-loading").length).toBe(0);
     });
 });
