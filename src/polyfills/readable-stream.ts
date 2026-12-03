@@ -1,52 +1,35 @@
-if (!ReadableStream.prototype[Symbol.asyncIterator]) {
-    ReadableStream.prototype[Symbol.asyncIterator] = function <T>(
-        this: ReadableStream<T>
-    ): AsyncIterableIterator<T> {
+// WKWebView lacks ReadableStream async iteration, which pdf.js relies on.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const proto = ReadableStream.prototype as any;
+
+if (!proto[Symbol.asyncIterator]) {
+    proto[Symbol.asyncIterator] = function <T>(this: ReadableStream<T>) {
         const reader = this.getReader();
-
-        let finished = false;
-
-        const iterator: AsyncIterableIterator<T> = {
+        return {
             async next(): Promise<IteratorResult<T>> {
-                if (finished) {
-                    return { done: true, value: undefined };
-                }
-
                 try {
                     const result = await reader.read();
-
                     if (result.done) {
-                        finished = true;
                         reader.releaseLock();
+                        return { done: true, value: undefined };
                     }
-
-                    return result;
+                    return { done: false, value: result.value };
                 } catch (error) {
-                    finished = true;
                     reader.releaseLock();
                     throw error;
                 }
             },
-
             async return(): Promise<IteratorResult<T>> {
-                if (!finished) {
-                    finished = true;
-
-                    try {
-                        await reader.cancel();
-                    } finally {
-                        reader.releaseLock();
-                    }
+                try {
+                    await reader.cancel();
+                } finally {
+                    reader.releaseLock();
                 }
-
                 return { done: true, value: undefined };
             },
-
-            [Symbol.asyncIterator](): AsyncIterableIterator<T> {
+            [Symbol.asyncIterator]() {
                 return this;
-            }
+            },
         };
-
-        return iterator;
     };
 }

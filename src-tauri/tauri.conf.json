@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "annotate",
+  "productName": "Annotate",
   "version": "0.1.0",
   "identifier": "com.matt.annotate",
   "build": {
@@ -12,9 +12,12 @@
   "app": {
     "windows": [
       {
-        "title": "annotate",
-        "width": 800,
-        "height": 600
+        "title": "Annotate",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 800,
+        "minHeight": 500,
+        "dragDropEnabled": true
       }
     ],
     "security": {
@@ -23,13 +26,21 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Productivity",
+    "shortDescription": "Read documents, annotate, ask AI",
+    "macOS": {
+      "minimumSystemVersion": "14.2"
+    }
   }
 }
