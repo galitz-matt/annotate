@@ -12,7 +12,9 @@
     "dev:stop": "scripts/dev.sh stop",
     "dev:restart": "scripts/dev.sh restart",
     "dev:status": "scripts/dev.sh status",
-    "dev:logs": "scripts/dev.sh logs"
+    "dev:logs": "scripts/dev.sh logs",
+    "install-app": "scripts/install.sh",
+    "release": "scripts/release.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

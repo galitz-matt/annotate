@@ -22,13 +22,61 @@ Each question is sent with: the highlighted passage and surrounding text, your o
 
 Both CLIs run in an empty temporary directory with plugins, MCP connectors and session saving turned off. Claude can have its tools fully disabled. Codex can't, so it runs in a read-only sandbox and Annotate stops the process and reports an error if Codex ever tries to run a command or tool. Codex returns whole messages rather than streaming word by word.
 
+## Install
+
+**Download (anyone):** get `Annotate_*_aarch64.dmg` from the [Releases page](https://github.com/galitz-matt/annotate/releases), open it, and drag Annotate to Applications.
+
+Requirements: an Apple silicon Mac on macOS 14.2 or later, plus [Claude Code](https://code.claude.com) or the Codex CLI signed in (see AI below).
+
+**First launch:** until the app is signed with an Apple Developer ID (see "Signing and notarization"), macOS blocks it with a message that it can't be opened or is damaged. Run this once, then open the app normally:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Annotate.app
+```
+
+(Alternatively: try to open it, then System Settings → Privacy & Security → Open Anyway.)
+
+**Build from source (after changing the code):** installs your changes straight into Applications, replacing the old copy:
+
+```sh
+scripts/install.sh              # or: bun run install-app
+scripts/install.sh --dest ~/Applications
+```
+
+It needs [bun](https://bun.sh), [Rust](https://rustup.rs) and the Xcode command line tools. A build you make yourself isn't quarantined, so there is no first-launch warning.
+
+## Releasing
+
+CI (`.github/workflows/ci.yml`) type-checks and tests every pull request. To publish a new version, from an up-to-date `main`:
+
+```sh
+scripts/release.sh 0.2.0        # or: bun run release 0.2.0
+```
+
+It runs the checks, tags `v0.2.0` and pushes the tag. GitHub Actions then builds the app, stamps the version from the tag, and publishes a Release with the `.dmg` attached (about 10 minutes). Nobody needs to edit version numbers by hand.
+
+### Signing and notarization (optional, removes the first-launch warning)
+
+This needs a paid [Apple Developer Program](https://developer.apple.com/programs/) membership. Add these repository secrets (Settings → Secrets and variables → Actions) and the next release is signed and notarized automatically:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE` | Base64 of your "Developer ID Application" certificate exported as `.p12` (`base64 -i cert.p12`) |
+| `APPLE_CERTIFICATE_PASSWORD` | Password you set when exporting the `.p12` |
+| `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | Your Apple ID email |
+| `APPLE_PASSWORD` | An [app-specific password](https://support.apple.com/102654) for that Apple ID |
+| `APPLE_TEAM_ID` | Your 10-character team ID |
+
+Without them, releases are ad-hoc signed only (they run, but need the first-launch step above).
+
 ## Develop
 
 ```sh
 bun install
 scripts/dev.sh start   # dev instance in the background (also: stop | restart | status | logs)
 bun test               # unit tests (anchoring, EPUB parsing, search)
-bun run tauri build --target aarch64-apple-darwin   # .app + .dmg in src-tauri/target/.../bundle
+bun run tauri build --target aarch64-apple-darwin   # .app + .dmg in src-tauri/target/.../bundle (see Install for the one-step version)
 ```
 
 The dev instance hot-reloads frontend edits and rebuilds/relaunches on Rust edits, so you never need to reinstall the dmg between changes. It shares its data folder with the installed app, so your annotations show up in both. Each script is also available as `bun run dev:start`, `dev:stop`, and so on.

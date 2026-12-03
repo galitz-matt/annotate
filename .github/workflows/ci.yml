@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Apple silicon runner: same architecture as the shipped app.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: bun install --frozen-lockfile
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Frontend tests
+        run: bun test
+      # The Rust crate embeds the built frontend at compile time, so build it first.
+      - name: Build frontend
+        run: bun run build
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
