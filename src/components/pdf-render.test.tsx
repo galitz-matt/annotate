@@ -6,17 +6,18 @@ let renders = 0;
 let gate: Promise<void> = Promise.resolve();
 const PAGES = 6;
 
-mock.module("../pdfjs", () => ({
-    PDFJS: {
-        TextLayer: class {
-            constructor(public o: { container: HTMLElement }) {}
-            async render() {
-                const s = document.createElement("span");
-                s.textContent = "hello world";
-                this.o.container.append(s);
-            }
-            cancel() {}
-        },
+mock.module("../pdfviewer", () => ({
+    TextLayerBuilder: class {
+        div = document.createElement("div");
+        constructor() {
+            this.div.className = "textLayer";
+        }
+        async render() {
+            const s = document.createElement("span");
+            s.textContent = "hello world";
+            this.div.append(s);
+        }
+        cancel() {}
     },
 }));
 mock.module("../lib/highlights", () => ({ paintHighlights() {}, clearHighlights() {} }));

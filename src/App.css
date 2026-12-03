@@ -140,7 +140,11 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 .msg.assistant > :first-child { margin-top: 0; }
 .msg.assistant > :last-child { margin-bottom: 0; }
 .msg.assistant pre { overflow: auto; background: var(--panel); padding: 8px; border-radius: 6px; }
-.msg.error { align-self: stretch; background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+.msg.error { align-self: stretch; background: transparent; border: 1px solid var(--danger); color: var(--text); white-space: normal; display: flex; flex-direction: column; gap: 6px; }
+.msg.error strong { color: var(--danger); }
+.msg.error details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.msg.error details code { display: block; margin-top: 4px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.error-actions { display: flex; gap: 10px; }
 .dots { color: var(--muted); }
 .composer { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); align-items: flex-end; }
 .composer textarea { flex: 1; resize: none; }
@@ -169,3 +173,22 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes page-loading-in { to { opacity: 1; } }
+
+.segmented { display: flex; gap: 4px; padding: 3px; background: var(--bg); border-radius: 8px; }
+.segmented button { flex: 1; border: none; background: none; color: var(--muted); }
+.segmented button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+
+/* ---------- setup screen */
+.setup { max-width: 600px; }
+.setup-cards { display: flex; flex-direction: column; gap: 10px; margin: 22px 0 16px; text-align: left; }
+.setup-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+.setup-card.ready { border-color: #2e8b57; }
+.setup-card.warn { border-color: #c9a227; }
+.setup-card p { margin: 6px 0 0; color: var(--muted); }
+.setup-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.setup-name { font-weight: 600; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--bg); }
+.chip.ready { color: #2e8b57; }
+.chip.warn { color: #c9a227; }
+.chip.missing { color: var(--danger); }
+.setup-actions { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; }

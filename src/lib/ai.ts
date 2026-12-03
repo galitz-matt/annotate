@@ -1,4 +1,4 @@
-import { claudeChat } from "./backend";
+import { aiChat } from "./backend";
 import type { LoadedDoc } from "./documents/types";
 import { TextIndex } from "./search";
 import { Annotation, ChatMessage, Settings } from "./types";
@@ -64,8 +64,16 @@ export async function buildPrompt({ doc, index, annotation, all, messages }: Ask
 
 export async function askAI(args: AskArgs, onText: (chunk: string) => void, signal?: AbortSignal): Promise<void> {
     const prompt = await buildPrompt(args);
-    await claudeChat(
-        { system: SYSTEM, prompt, model: args.settings.model, claudePath: args.settings.claudePath },
+    const { settings } = args;
+    const codex = settings.provider === "codex";
+    await aiChat(
+        {
+            provider: settings.provider,
+            system: SYSTEM,
+            prompt,
+            model: codex ? settings.codexModel : settings.model,
+            path: codex ? settings.codexPath : settings.claudePath,
+        },
         onText,
         signal
     );

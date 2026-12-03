@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
+import { describeAiError } from "../lib/aiErrors";
 import type { LoadedDoc } from "../lib/documents/types";
-import { Annotation } from "../lib/types";
+import { Annotation, Provider } from "../lib/types";
+import { Inline } from "./Inline";
 
 /* ------------------------------------------------------------------- list */
 
@@ -60,7 +62,9 @@ type DetailProps = {
     doc: LoadedDoc;
     annotation: Annotation;
     streaming: string | undefined;
-    error: string | undefined;
+    error: unknown;
+    provider: Provider;
+    onOpenSettings: () => void;
     onBack: () => void;
     onGoTo: () => void;
     onDelete: () => void;
@@ -104,7 +108,7 @@ function NoteEditor({ value, onChange }: { value: string; onChange: (t: string) 
     );
 }
 
-function Chat({ annotation: a, streaming, error, onSend, onStop }: DetailProps) {
+function Chat({ annotation: a, streaming, error, provider, onOpenSettings, onSend, onStop }: DetailProps) {
     const [draft, setDraft] = useState("");
     const input = useRef<HTMLTextAreaElement>(null);
     const bottom = useRef<HTMLDivElement>(null);
@@ -134,16 +138,35 @@ function Chat({ annotation: a, streaming, error, onSend, onStop }: DetailProps) 
                 {busy && (
                     <div className="msg assistant">{streaming ? <Markdown>{streaming}</Markdown> : <span className="dots">Thinking…</span>}</div>
                 )}
-                {error && (
-                    <div className="msg error">
-                        {error}
-                        {lastIsUser && !busy && (
-                            <button className="link" onClick={() => onSend(a.messages[a.messages.length - 1].text)}>
-                                Retry
-                            </button>
-                        )}
-                    </div>
-                )}
+                {error !== undefined && (() => {
+                    const f = describeAiError(error, provider);
+                    return (
+                        <div className="msg error" role="alert">
+                            <strong>{f.title}</strong>
+                            <span>
+                                <Inline text={f.body} />
+                            </span>
+                            {f.detail && (
+                                <details>
+                                    <summary>Details</summary>
+                                    <code>{f.detail}</code>
+                                </details>
+                            )}
+                            <span className="error-actions">
+                                {f.settingsHelps && (
+                                    <button className="link" onClick={onOpenSettings}>
+                                        Open settings
+                                    </button>
+                                )}
+                                {f.retryable && lastIsUser && !busy && (
+                                    <button className="link" onClick={() => onSend(a.messages[a.messages.length - 1].text)}>
+                                        Try again
+                                    </button>
+                                )}
+                            </span>
+                        </div>
+                    );
+                })()}
                 <div ref={bottom} />
             </div>
             <div className="composer">
