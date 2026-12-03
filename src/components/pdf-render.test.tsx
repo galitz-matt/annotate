@@ -63,6 +63,11 @@ describe("pdf page rendering", () => {
         // Before the fix this loop re-rendered every page continuously ("Maximum update depth exceeded").
         expect(renders).toBe(PAGES);
         expect(host.querySelectorAll(".textLayer").length).toBe(PAGES);
+        // pdf.js sizes (and rotates) its text layer from these; without them it misaligns on rotated pages.
+        const wrap = host.querySelector(".pdf-section") as HTMLElement;
+        for (const v of ["--scale-round-x", "--scale-round-y", "--total-scale-factor"]) {
+            expect(wrap.style.getPropertyValue(v)).not.toBe("");
+        }
 
         // Zooming re-renders each page exactly once, and the old content stays until the new is ready.
         await act(async () => root.render(view(1.5)));

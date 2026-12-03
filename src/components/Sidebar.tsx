@@ -37,7 +37,7 @@ export function AnnotationList({ doc, annotations, activeId, onOpen }: ListProps
                 )}
                 {items.map((a) => {
                     const last = a.messages[a.messages.length - 1];
-                    const preview = a.kind === "note" ? a.note : last?.text ?? "";
+                    const preview = (a.kind === "note" ? a.note : last?.text ?? "").replace(/[*_`#>]+/g, "").trim();
                     return (
                         <button key={a.id} className={`item ${a.id === activeId ? "active" : ""}`} onClick={() => onOpen(a.id)}>
                             <div className="item-head">

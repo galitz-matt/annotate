@@ -78,8 +78,13 @@ export const PdfSection = memo(function PdfSection({ index, pdf, scale, size, sc
             style={{
                 width: size.width * scale,
                 height: size.height * scale,
+                // pdf.js's text layer sizes itself from these (normally set by its own .pdfViewer .page).
+                // Without --scale-round-* its width/height calc is invalid and the layer misaligns.
                 ["--scale-factor" as string]: scale,
+                ["--user-unit" as string]: 1,
                 ["--total-scale-factor" as string]: scale,
+                ["--scale-round-x" as string]: "1px",
+                ["--scale-round-y" as string]: "1px",
             }}
         >
             {near && <PdfPageContent index={index} pdf={pdf} scale={scale} register={register} />}
