@@ -36,7 +36,7 @@ export async function loadEpub(bytes: Uint8Array, fallbackTitle: string): Promis
     if (!opfText) throw new Error("Not a valid EPUB (missing package document).");
     const opf = parseXml(opfText);
 
-    const title = opf.getElementsByTagNameNS("*", "title")[0]?.textContent?.trim() || fallbackTitle;
+    const title = Array.from(opf.getElementsByTagName("*")).find((e) => e.localName === "title")?.textContent?.trim() || fallbackTitle;
     const manifest = new Map<string, { href: string; type: string }>();
     opf.querySelectorAll("manifest > item").forEach((it) => {
         manifest.set(it.getAttribute("id") ?? "", {

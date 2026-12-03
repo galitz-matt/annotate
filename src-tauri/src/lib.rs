@@ -166,6 +166,7 @@ async fn claude_chat(
         "--include-partial-messages",
         "--tools",
         "",
+        "--strict-mcp-config",
         "--no-session-persistence",
         "--setting-sources",
         "",
