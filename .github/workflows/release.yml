@@ -5,15 +5,26 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Rebuild a release for an existing tag (Actions -> Release -> Run workflow), e.g. after fixing this file.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build, e.g. v1.0.0"
+        required: true
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: macos-14 # Apple silicon
+    runs-on: macos-15 # Apple silicon (macos-14 is no longer offered by GitHub)
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: oven-sh/setup-bun@v2
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -25,7 +36,7 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - name: Stamp version from tag
-        run: bun scripts/set-version.mjs "${GITHUB_REF_NAME#v}"
+        run: bun scripts/set-version.mjs "${RELEASE_TAG#v}"
 
       - name: Test
         run: |
@@ -58,8 +69,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Annotate ${{ github.ref_name }}
+          tagName: ${{ env.RELEASE_TAG }}
+          releaseName: Annotate ${{ env.RELEASE_TAG }}
           releaseDraft: false
           prerelease: false
           args: --target aarch64-apple-darwin --bundles dmg
