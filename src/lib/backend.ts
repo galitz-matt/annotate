@@ -42,7 +42,28 @@ export async function saveSettings(settings: Settings): Promise<void> {
     await invoke("save_settings", { data: JSON.stringify(settings) });
 }
 
-export type ProviderStatus = { version: string | null; login: string | null; signedIn: boolean | null };
+export type ProviderStatus = {
+    version: string | null;
+    login: string | null;
+    signedIn: boolean | null;
+    /** Installed but not usable yet. */
+    problem: "notSignedIn" | "noSubscription" | null;
+};
+
+export type AiErrorKind = "notInstalled" | "notSignedIn" | "noSubscription" | "usageLimit" | "other";
+
+/** A failed AI turn, classified by the backend so the UI can explain it. */
+export class AiError extends Error {
+    constructor(
+        message: string,
+        public kind: AiErrorKind,
+        public provider: Provider,
+        /** Epoch seconds when a usage limit resets, if the CLI said so. */
+        public resetsAt: number | null
+    ) {
+        super(message);
+    }
+}
 
 export async function aiStatus(provider: Provider, customPath: string): Promise<ProviderStatus> {
     return invoke<ProviderStatus>("ai_status", { provider, customPath: customPath || null });
@@ -51,7 +72,7 @@ export async function aiStatus(provider: Provider, customPath: string): Promise<
 type ChatEvent =
     | { type: "text"; text: string }
     | { type: "done" }
-    | { type: "error"; message: string };
+    | { type: "error"; message: string; kind: AiErrorKind; resetsAt: number | null };
 
 /** Streams one CLI turn. Resolves when finished; rejects with the CLI's error message. */
 export function aiChat(
@@ -65,7 +86,7 @@ export function aiChat(
         channel.onmessage = (ev) => {
             if (ev.type === "text") onText(ev.text);
             else if (ev.type === "done") resolve();
-            else reject(new Error(ev.message));
+            else reject(new AiError(ev.message, ev.kind, opts.provider, ev.resetsAt));
         };
         signal?.addEventListener("abort", () => {
             invoke("ai_cancel", { requestId });

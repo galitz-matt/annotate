@@ -7,7 +7,7 @@ import { Anchor, Settings } from "../lib/types";
 import { DocumentView, NavTarget } from "./DocumentView";
 import { AnnotationDetail, AnnotationList } from "./Sidebar";
 
-export function Reader({ opened, settings }: { opened: OpenedDoc; settings: Settings }) {
+export function Reader({ opened, settings, onOpenSettings }: { opened: OpenedDoc; settings: Settings; onOpenSettings: () => void }) {
     const { doc, docId, path } = opened;
     const store = useAnnotations(docId, path, doc.title);
     const { annotations, update, remove } = store;
@@ -141,6 +141,8 @@ export function Reader({ opened, settings }: { opened: OpenedDoc; settings: Sett
                                 annotation={active}
                                 streaming={chat.streaming[active.id]}
                                 error={chat.errors[active.id]}
+                                provider={settings.provider}
+                                onOpenSettings={onOpenSettings}
                                 onBack={back}
                                 onGoTo={() => open(active.id)}
                                 onDelete={() => {

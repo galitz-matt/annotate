@@ -14,6 +14,10 @@ Ask AI runs a command-line tool you already have installed and signed in, so it 
 - **Claude (Claude Code)**: the [`claude` CLI](https://code.claude.com). Install it and run `claude` once to sign in.
 - **ChatGPT (Codex)**: OpenAI's `codex` CLI signed in with your ChatGPT account (`codex login`, then choose Sign in with ChatGPT). If you have the ChatGPT desktop app, Annotate finds the Codex CLI bundled inside it automatically.
 
+Annotate checks for these CLIs when it starts and whenever you return to the window. At least one must be installed, signed in and on a plan that includes it, or documents can't be opened. A setup screen shows each one's state and the exact fix. If the one you chose isn't usable but the other is, Annotate switches to it.
+
+If a question fails, the error says why in plain language: usage limit reached (with when it resets, when the CLI says), no subscription that covers the CLI, not signed in or session expired, or not installed.
+
 Each question is sent with: the highlighted passage and surrounding text, your other notes and AI conversations on the document, and passages elsewhere in the document found by keyword search.
 
 Both CLIs run in an empty temporary directory with plugins, MCP connectors and session saving turned off. Claude can have its tools fully disabled. Codex can't, so it runs in a read-only sandbox and Annotate stops the process and reports an error if Codex ever tries to run a command or tool. Codex returns whole messages rather than streaming word by word.

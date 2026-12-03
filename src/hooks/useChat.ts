@@ -17,7 +17,7 @@ export function useChat(deps: Deps) {
     const ref = useRef(deps);
     ref.current = deps;
     const [streaming, setStreaming] = useState<Record<string, string>>({});
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [errors, setErrors] = useState<Record<string, unknown>>({});
     const aborts = useRef(new Map<string, AbortController>());
 
     const send = useCallback(async (id: string, text: string) => {
@@ -43,7 +43,7 @@ export function useChat(deps: Deps) {
                 ctl.signal
             );
         } catch (e) {
-            if (!ctl.signal.aborted) setErrors((er) => ({ ...er, [id]: e instanceof Error ? e.message : String(e) }));
+            if (!ctl.signal.aborted) setErrors((er) => ({ ...er, [id]: e }));
         } finally {
             aborts.current.delete(id);
             if (answer.trim()) update(id, { messages: [...messages, { role: "assistant", text: answer }] });

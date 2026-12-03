@@ -1,23 +1,8 @@
 import { useEffect, useState } from "react";
 import { aiStatus, ProviderStatus } from "../lib/backend";
+import { describeStatus, PROVIDER_INFO as INFO } from "../lib/providers";
 import { Provider, Settings } from "../lib/types";
-
-const INFO: Record<Provider, { name: string; cli: string; install: string; models: string[]; modelHint: string }> = {
-    claude: {
-        name: "Claude (Claude Code)",
-        cli: "claude",
-        install: "Install Claude Code, then run `claude` once in a terminal to sign in",
-        models: ["sonnet", "opus", "haiku", "fable"],
-        modelHint: "",
-    },
-    codex: {
-        name: "ChatGPT (Codex)",
-        cli: "codex",
-        install: "Install the Codex CLI (or the ChatGPT desktop app), then run `codex login` and choose Sign in with ChatGPT",
-        models: [],
-        modelHint: "Leave blank to use your account's default",
-    },
-};
+import { Inline } from "./Inline";
 
 /** CLIs print things like "codex-cli 0.166.0" or "2.1.335 (Claude Code)"; keep just the number. */
 function cleanVersion(v: string): string {
@@ -38,7 +23,7 @@ export function SettingsDialog({ settings, onSave, onClose }: { settings: Settin
         const t = setTimeout(() => {
             aiStatus(provider, path.trim())
                 .then((s) => live && setStatus(s))
-                .catch(() => live && setStatus({ version: null, login: null, signedIn: null }));
+                .catch(() => live && setStatus({ version: null, login: null, signedIn: null, problem: null }));
         }, 250);
         return () => {
             live = false;
@@ -51,16 +36,11 @@ export function SettingsDialog({ settings, onSave, onClose }: { settings: Settin
     let statusClass = "";
     let statusText = "Checking…";
     if (status !== "checking") {
-        if (!status.version) {
-            statusClass = "bad";
-            statusText = `${info.cli} not found. ${info.install}, or set the path below.`;
-        } else if (status.signedIn === false) {
-            statusClass = "bad";
-            statusText = `Found ${info.cli} ${cleanVersion(status.version)}, but it isn't signed in. ${info.install}.`;
-        } else {
-            statusClass = "good";
-            statusText = `Found ${info.cli} ${cleanVersion(status.version)}${status.signedIn && status.login ? ` — ${status.login}` : ""}`;
-        }
+        const d = describeStatus(provider, status);
+        statusClass = d.state === "ready" ? "good" : "bad";
+        statusText = status.version
+            ? `${info.cli} ${cleanVersion(status.version)}: ${d.text}`
+            : d.text;
     }
 
     return (
@@ -78,7 +58,9 @@ export function SettingsDialog({ settings, onSave, onClose }: { settings: Settin
                         </button>
                     ))}
                 </div>
-                <div className={`status ${statusClass}`}>{statusText}</div>
+                <div className={`status ${statusClass}`}>
+                    <Inline text={statusText} />
+                </div>
                 <label>
                     <span>Model</span>
                     <input
