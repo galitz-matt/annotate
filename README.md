@@ -24,6 +24,8 @@ Both CLIs run in an empty temporary directory with plugins, MCP connectors and s
 
 ## Install
 
+**Step-by-step page for end users: https://galitz-matt.github.io/annotate/** (served from `docs/`; one-time setup is Settings → Pages → Source: GitHub Actions).
+
 **Download (anyone):** get `Annotate_*_aarch64.dmg` from the [Releases page](https://github.com/galitz-matt/annotate/releases), open it, and drag Annotate to Applications.
 
 Requirements: an Apple silicon Mac on macOS 14.2 or later, plus [Claude Code](https://code.claude.com) or the Codex CLI signed in (see AI below).

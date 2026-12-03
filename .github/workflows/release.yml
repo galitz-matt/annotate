@@ -65,6 +65,8 @@ jobs:
           args: --target aarch64-apple-darwin --bundles dmg
           releaseBody: |
             **Install:** download `Annotate_*_aarch64.dmg` below, open it, and drag Annotate to Applications.
+            Step-by-step instructions with troubleshooting: https://galitz-matt.github.io/annotate/
+
             Requires an Apple silicon Mac on macOS 14.2 or later, plus Claude Code or Codex (see the README).
 
             If macOS says the app "can't be opened" or "is damaged" (builds without Apple signing), run this once in Terminal, then open it normally:
