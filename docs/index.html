@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Annotate</title>
+<meta name="description" content="Download and install Annotate, a PDF, EPUB and text reader with notes and AI chat, for Apple silicon Macs.">
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #fff; --text: #1c1c1e; --muted: #626268; --border: #dedee0;
+    --accent: #3b5bdb; --accent-text: #fff; --code: #f0f0f3; --warn: #8a5a00; --warn-bg: #fff6df;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161618; --card: #232326; --text: #ececee; --muted: #a0a0a8; --border: #38383d;
+      --accent: #6b8cff; --accent-text: #0b0b0d; --code: #1a1a1d; --warn: #f0c36a; --warn-bg: #2b2412;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.55;
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 20px 80px; }
+  header { text-align: center; margin-bottom: 36px; }
+  header img { width: 96px; height: 96px; }
+  h1 { font-size: 34px; margin: 12px 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 22px; margin: 44px 0 14px; letter-spacing: -0.01em; }
+  h3 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0 0 12px; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 520px; margin: 0 auto 22px; }
+  .button { display: inline-block; background: var(--accent); color: var(--accent-text); text-decoration: none;
+    font-weight: 600; padding: 13px 26px; border-radius: 10px; font-size: 17px; }
+  .button:hover { filter: brightness(1.08); }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 10px; }
+  ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+  ol.steps > li { counter-increment: step; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px 16px 62px; margin-bottom: 12px; position: relative; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 18px; top: 16px; width: 30px; height: 30px;
+    border-radius: 50%; background: var(--accent); color: var(--accent-text); font-weight: 700; text-align: center; line-height: 30px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; }
+  .card.warn { background: var(--warn-bg); border-color: transparent; color: var(--text); }
+  .card.warn h3 { color: var(--warn); }
+  .options { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .options .card { min-width: 0; margin-bottom: 0; }
+  @media (max-width: 680px) { .options { grid-template-columns: minmax(0, 1fr); } }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.05em; margin-bottom: 4px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 5px; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .cmd { display: flex; align-items: stretch; background: var(--code); border: 1px solid var(--border); border-radius: 8px;
+    margin: 8px 0 4px; overflow: hidden; }
+  .cmd code { flex: 1; background: none; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; border-radius: 0; }
+  .cmd button { border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--accent);
+    font: inherit; font-size: 14px; font-weight: 600; padding: 0 14px; cursor: pointer; }
+  .cmd button:hover { background: var(--card); }
+  details { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details[open] summary { margin-bottom: 8px; }
+  ul { padding-left: 20px; margin: 0 0 12px; }
+  footer { margin-top: 56px; text-align: center; color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="" width="96" height="96">
+    <h1>Install Annotate</h1>
+    <p class="lead">Read PDFs, EPUBs and text files. Highlight a passage to write a note or talk it through with AI.</p>
+    <a class="button" href="https://github.com/galitz-matt/annotate/releases/latest">Download for Mac</a>
+    <p class="sub">Apple silicon Macs (M1 or later) · macOS 14.2 or newer · free</p>
+  </header>
+
+  <h2>Before you start</h2>
+  <div class="card">
+    <p><strong>Annotate talks to AI through a tool you already have</strong>, so it uses your existing subscription. You need at least one of these installed and signed in:</p>
+    <ul>
+      <li><strong>Claude Code</strong>, signed in with a Claude Pro or Max account, or</li>
+      <li><strong>Codex</strong>, signed in with a ChatGPT account.</li>
+    </ul>
+    <p>Annotate checks when it starts and tells you exactly what is missing if neither is found.</p>
+  </div>
+
+  <h2>Install</h2>
+  <ol class="steps">
+    <li><h3>Download</h3><p>Click <strong>Download for Mac</strong> above, then under <em>Assets</em> pick the file ending in <code>.dmg</code> (it looks like <code>Annotate_0.2.0_aarch64.dmg</code>).</p></li>
+    <li><h3>Move it to Applications</h3><p>Open the downloaded file and drag <strong>Annotate</strong> onto the <strong>Applications</strong> folder.</p></li>
+    <li><h3>Open it</h3><p>Open Annotate from Applications. <strong>The first time, macOS will most likely refuse</strong>, saying it can't verify the app. That is expected, and the next section gets you past it. You only need to do this once per download.</p></li>
+  </ol>
+
+  <h2>If macOS blocks it</h2>
+  <div class="card warn">
+    <h3>This is not a sign the app is broken</h3>
+    <p>macOS blocks apps that haven't been through Apple's paid notarization program. Annotate hasn't, so macOS shows this warning for anything downloaded from the internet. Apps you build yourself from source don't get it.</p>
+  </div>
+  <div class="options">
+    <div class="card">
+      <span class="tag">Option A · fastest</span>
+      <h3>One line in Terminal</h3>
+      <p>Open <strong>Terminal</strong> (Applications → Utilities), paste this, and press Return:</p>
+      <div class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Annotate.app</code><button type="button" data-copy="xattr -dr com.apple.quarantine /Applications/Annotate.app">Copy</button></div>
+      <p>Then open Annotate normally.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Option B · no Terminal</span>
+      <h3>Use System Settings</h3>
+      <p>Try to open Annotate once so macOS records the block. Then:</p>
+      <ul>
+        <li>Open <strong>System Settings → Privacy &amp; Security</strong>.</li>
+        <li>Scroll down to <strong>Security</strong> and click <strong>Open Anyway</strong> next to the Annotate message.</li>
+        <li>Confirm with your password or Touch ID, then choose <strong>Open</strong>.</li>
+      </ul>
+      <p>On macOS 14 you can also right-click the app, choose <strong>Open</strong>, and confirm.</p>
+    </div>
+  </div>
+
+  <h2>Updating</h2>
+  <p>Download the new <code>.dmg</code> from the <a href="https://github.com/galitz-matt/annotate/releases/latest">releases page</a> and drag it over the old copy. Your notes and AI conversations are kept, because they're stored by document, not inside the app. Each fresh download is blocked once more, so repeat the step above.</p>
+
+  <h2>Troubleshooting</h2>
+  <details>
+    <summary>Annotate says "One more step" and won't open files</summary>
+    <p>Neither Claude Code nor Codex was found, or the one found isn't signed in or isn't on a plan that includes it. The screen lists each one with the command to run. After you fix it, click <strong>Check again</strong>, or just switch back to the window.</p>
+  </details>
+  <details>
+    <summary>I installed Claude Code or Codex somewhere unusual</summary>
+    <p>Open <strong>Settings</strong> in Annotate and enter the full path to <code>claude</code> or <code>codex</code>.</p>
+  </details>
+  <details>
+    <summary>Asking AI says I've reached a usage limit</summary>
+    <p>That limit belongs to your Claude or ChatGPT plan, not to Annotate. The message shows when it resets, when the service says so. You can also switch to the other provider in Settings.</p>
+  </details>
+  <details>
+    <summary>The download won't open on my Mac</summary>
+    <p>Annotate is built for Apple silicon (M1 and later) and needs macOS 14.2 or newer. Intel Macs are not supported.</p>
+  </details>
+  <details>
+    <summary>I'd rather build it myself</summary>
+    <p>Install <a href="https://bun.sh">bun</a>, <a href="https://rustup.rs">Rust</a> and the Xcode command line tools, then run <code>scripts/install.sh</code> from a <a href="https://github.com/galitz-matt/annotate">clone of the repository</a>. A build you make yourself opens without any warning.</p>
+  </details>
+
+  <footer>
+    <a href="https://github.com/galitz-matt/annotate">Source on GitHub</a> ·
+    <a href="https://github.com/galitz-matt/annotate/issues">Report a problem</a>
+  </footer>
+</main>
+<script>
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = btn.getAttribute("data-copy");
+      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { window.prompt("Copy this command:", text); });
+      } else {
+        window.prompt("Copy this command:", text);
+      }
+    });
+  });
+</script>
+</body>
+</html>

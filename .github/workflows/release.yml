@@ -1,0 +1,76 @@
+name: Release
+
+# Push a tag like v0.2.0 (scripts/release.sh does this) to build the app and publish a GitHub Release
+# with the .dmg attached. The version is taken from the tag, so there is nothing to edit by hand.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14 # Apple silicon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: bun install --frozen-lockfile
+
+      - name: Stamp version from tag
+        run: bun scripts/set-version.mjs "${GITHUB_REF_NAME#v}"
+
+      - name: Test
+        run: |
+          npx tsc --noEmit
+          bun test
+
+      # Signing is optional. With an Apple Developer ID certificate in the repo secrets (see README,
+      # "Signing and notarization") the app is signed and notarized so it opens without warnings.
+      # Without them the app is ad-hoc signed only and users follow the first-launch steps in the README.
+      - name: Configure signing (only if secrets are set)
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+            echo "Signing credentials found: building a signed, notarized app."
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              echo "$v=${!v}" >> "$GITHUB_ENV"
+            done
+          else
+            echo "No signing credentials: building an ad-hoc signed (not notarized) app."
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+          fi
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Annotate ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          args: --target aarch64-apple-darwin --bundles dmg
+          releaseBody: |
+            **Install:** download `Annotate_*_aarch64.dmg` below, open it, and drag Annotate to Applications.
+            Step-by-step instructions with troubleshooting: https://galitz-matt.github.io/annotate/
+
+            Requires an Apple silicon Mac on macOS 14.2 or later, plus Claude Code or Codex (see the README).
+
+            If macOS says the app "can't be opened" or "is damaged" (builds without Apple signing), run this once in Terminal, then open it normally:
+
+            ```
+            xattr -dr com.apple.quarantine /Applications/Annotate.app
+            ```
