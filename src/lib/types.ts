@@ -40,6 +40,44 @@ export type DocStore = {
 
 export type Provider = "claude" | "codex";
 
+export type Theme = "system" | "light" | "dark";
+export type ReaderFont = "serif" | "sans" | "mono";
+export type ReaderWidth = "narrow" | "medium" | "wide";
+export type PageStyle = "normal" | "dark" | "sepia";
+
+export type Appearance = {
+    theme: Theme;
+    /** Preset ids, see lib/appearance.ts */
+    accent: string;
+    noteColor: string;
+    aiColor: string;
+    /** Typography for EPUB and text files. */
+    readerFont: ReaderFont;
+    /** Base font size in px. */
+    readerSize: number;
+    readerWidth: ReaderWidth;
+    /** How PDF pages are tinted. */
+    pageStyle: PageStyle;
+};
+
+export type UiPrefs = {
+    sidebarOpen: boolean;
+    sidebarWidth: number;
+};
+
+export const DEFAULT_APPEARANCE: Appearance = {
+    theme: "system",
+    accent: "blue",
+    noteColor: "yellow",
+    aiColor: "purple",
+    readerFont: "serif",
+    readerSize: 18,
+    readerWidth: "medium",
+    pageStyle: "normal",
+};
+
+export const DEFAULT_UI: UiPrefs = { sidebarOpen: true, sidebarWidth: 360 };
+
 export type Settings = {
     /** Which CLI Ask AI runs: the user's Claude Code login or their ChatGPT login via Codex. */
     provider: Provider;
@@ -52,6 +90,8 @@ export type Settings = {
     /** Optional absolute path to the codex executable. */
     codexPath: string;
     recent: { path: string; title: string; openedAt: number }[];
+    appearance: Appearance;
+    ui: UiPrefs;
 };
 
 export const DEFAULT_MODEL = "sonnet";

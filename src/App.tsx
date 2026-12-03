@@ -6,12 +6,13 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { SetupRequired } from "./components/SetupRequired";
 import { Welcome } from "./components/Welcome";
 import { isReady, OTHER, PROVIDER_INFO, useProviders } from "./lib/providers";
-import { loadSettings, saveSettings } from "./lib/backend";
+import { loadSettings, mergeSettings, saveSettings } from "./lib/backend";
+import { applyAppearance } from "./lib/appearance";
 import { OpenedDoc, openDocument } from "./lib/documents/load";
-import { DEFAULT_MODEL, Settings } from "./lib/types";
+import { Settings, UiPrefs } from "./lib/types";
 
 function App() {
-    const [settings, setSettings] = useState<Settings>({ provider: "claude", model: DEFAULT_MODEL, claudePath: "", codexModel: "", codexPath: "", recent: [] });
+    const [settings, setSettings] = useState<Settings>(() => mergeSettings(null));
     const [settingsLoaded, setSettingsLoaded] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [opened, setOpened] = useState<OpenedDoc | null>(null);
@@ -25,6 +26,9 @@ function App() {
             setSettingsLoaded(true);
         });
     }, []);
+
+    // Theme, accent, highlight and reader preferences apply to the whole window as CSS variables.
+    useEffect(() => applyAppearance(settings.appearance), [settings.appearance]);
 
     const persist = useCallback((next: Settings) => {
         setSettings(next);
@@ -45,6 +49,14 @@ function App() {
             setNotice(`Using ${PROVIDER_INFO[OTHER[current]].name}, because ${PROVIDER_INFO[current].product} isn't available.`);
         }
     }, [states, settingsLoaded, settings, persist]);
+
+    // Small UI preferences (panel open/width) saved as they change; always based on the latest settings.
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
+    const updateUi = useCallback(
+        (patch: Partial<UiPrefs>) => persist({ ...settingsRef.current, ui: { ...settingsRef.current.ui, ...patch } }),
+        [persist]
+    );
 
     const openPath = useCallback(
         async (path: string) => {
@@ -120,7 +132,7 @@ function App() {
                 <button onClick={() => setShowSettings(true)}>Settings</button>
             </header>
             {opened ? (
-                <Reader key={opened.docId} opened={opened} settings={settings} onOpenSettings={() => setShowSettings(true)} />
+                <Reader key={opened.docId} opened={opened} settings={settings} onOpenSettings={() => setShowSettings(true)} onUpdateUi={updateUi} />
             ) : states && !anyReady ? (
                 <SetupRequired states={states} checking={checking} onRecheck={refresh} onSettings={() => setShowSettings(true)} />
             ) : (

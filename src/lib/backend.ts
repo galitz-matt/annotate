@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { DEFAULT_MODEL, DocStore, Provider, Settings } from "./types";
+import { DEFAULT_APPEARANCE, DEFAULT_MODEL, DEFAULT_UI, DocStore, Provider, Settings } from "./types";
 
 export async function readFileBytes(path: string): Promise<Uint8Array> {
     const buf = await invoke<ArrayBuffer>("read_file", { path });
@@ -26,15 +26,34 @@ export async function saveDocStore(docId: string, store: DocStore): Promise<void
     await invoke("save_doc_store", { docId, data: JSON.stringify(store) });
 }
 
-const defaults: Settings = { provider: "claude", model: DEFAULT_MODEL, claudePath: "", codexModel: "", codexPath: "", recent: [] };
+const defaults: Settings = {
+    provider: "claude",
+    model: DEFAULT_MODEL,
+    claudePath: "",
+    codexModel: "",
+    codexPath: "",
+    recent: [],
+    appearance: DEFAULT_APPEARANCE,
+    ui: DEFAULT_UI,
+};
+
+/** Fills in anything missing, so settings saved by an older version (no appearance yet) still load. */
+export function mergeSettings(saved: Partial<Settings> | null | undefined): Settings {
+    return {
+        ...defaults,
+        ...saved,
+        appearance: { ...DEFAULT_APPEARANCE, ...saved?.appearance },
+        ui: { ...DEFAULT_UI, ...saved?.ui },
+    };
+}
 
 export async function loadSettings(): Promise<Settings> {
     const raw = await invoke<string | null>("load_settings");
-    if (!raw) return { ...defaults };
+    if (!raw) return mergeSettings(null);
     try {
-        return { ...defaults, ...JSON.parse(raw) };
+        return mergeSettings(JSON.parse(raw));
     } catch {
-        return { ...defaults };
+        return mergeSettings(null);
     }
 }
 

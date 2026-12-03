@@ -7,6 +7,11 @@ type Base = {
     sectionLabel: (index: number) => string;
     /** Plain text of a section for the AI (line breaks preserved). */
     sectionText: (index: number) => Promise<string>;
+    /**
+     * The section's text exactly as it ends up in the rendered DOM (no line breaks inserted), so
+     * offsets into it match anchors and highlight ranges. Used by search.
+     */
+    domText: (index: number) => Promise<string>;
 };
 
 export type PageSize = { width: number; height: number };

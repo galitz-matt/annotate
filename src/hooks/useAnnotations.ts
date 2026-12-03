@@ -70,6 +70,12 @@ export function useAnnotations(docId: string, path: string, title: string) {
         [mutate]
     );
 
+    /** Puts a deleted annotation back (undo). */
+    const restore = useCallback(
+        (a: Annotation) => mutate((prev) => (prev.some((x) => x.id === a.id) ? prev : [...prev, a])),
+        [mutate]
+    );
+
     const remove = useCallback((id: string) => mutate((prev) => prev.filter((a) => a.id !== id)), [mutate]);
 
     const setProgress = useCallback((section: number) => {
@@ -77,5 +83,5 @@ export function useAnnotations(docId: string, path: string, title: string) {
         setLastSection(section);
     }, []);
 
-    return { annotations, loaded, lastSection, create, update, remove, setProgress };
+    return { annotations, loaded, lastSection, create, update, remove, restore, setProgress };
 }

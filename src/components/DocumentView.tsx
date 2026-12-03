@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { anchorFromRange, offsetAtPoint, rangeFromOffsets, resolveOffsets, sectionText } from "../lib/anchor";
 import type { LoadedDoc } from "../lib/documents/types";
 import { clearHighlights, paintHighlights } from "../lib/highlights";
+import type { FindMatch } from "../lib/find";
 import { Anchor, Annotation } from "../lib/types";
 import { SelectionMenu } from "./SelectionMenu";
 import { EpubSection, PdfSection, TxtSection } from "./sections";
@@ -13,6 +14,8 @@ type Props = {
     annotations: Annotation[];
     activeId: string | null;
     zoom: number;
+    /** Search results to paint, with the focused one distinguished. */
+    find?: { matches: FindMatch[]; current: number } | null;
     scrollRef: React.RefObject<HTMLDivElement | null>;
     nav: NavTarget | null;
     onCreate: (kind: "note" | "ai", anchor: Anchor) => void;
@@ -20,7 +23,7 @@ type Props = {
     onProgress: (section: number) => void;
 };
 
-export function DocumentView({ doc, annotations, activeId, zoom, scrollRef, nav, onCreate, onOpenAnnotation, onProgress }: Props) {
+export function DocumentView({ doc, annotations, activeId, zoom, find = null, scrollRef, nav, onCreate, onOpenAnnotation, onProgress }: Props) {
     const roots = useRef(new Map<number, HTMLElement>());
     const [rev, setRev] = useState(0);
     const [menu, setMenu] = useState<{ x: number; y: number; anchor: Anchor } | null>(null);
@@ -40,12 +43,44 @@ export function DocumentView({ doc, annotations, activeId, zoom, scrollRef, nav,
     }, []);
     useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-    // Keep the reader on the same content when the zoom changes (page heights scale with it).
+    // Keep the reader on the same content when the zoom changes. Page heights scale with the zoom but the
+    // gaps between pages don't, so scaling the pixel offset drifts further the deeper into the book you are.
+    // Instead remember which page is at the top and how far down it, and restore exactly that.
+    const wrapsRef = useRef<HTMLElement[] | null>(null);
+    const anchorRef = useRef<{ index: number; frac: number } | null>(null);
+    useEffect(() => {
+        wrapsRef.current = null;
+    }, [doc]);
+    const captureAnchor = useCallback(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const wraps = (wrapsRef.current ??= Array.from(el.querySelectorAll<HTMLElement>("[data-section-wrap]")));
+        if (wraps.length === 0) return;
+        let lo = 0;
+        let hi = wraps.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (wraps[mid].offsetTop <= el.scrollTop + 1) lo = mid;
+            else hi = mid - 1;
+        }
+        const w = wraps[lo];
+        anchorRef.current = { index: lo, frac: Math.max(0, (el.scrollTop - w.offsetTop) / Math.max(1, w.offsetHeight)) };
+    }, [scrollRef]);
+    useEffect(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        el.addEventListener("scroll", captureAnchor, { passive: true });
+        captureAnchor();
+        return () => el.removeEventListener("scroll", captureAnchor);
+    }, [scrollRef, captureAnchor, doc]);
     const prevZoom = useRef(zoom);
     useLayoutEffect(() => {
         const el = scrollRef.current;
-        if (el && doc.kind === "pdf" && prevZoom.current !== zoom) {
-            el.scrollTop *= zoom / prevZoom.current;
+        const anchor = anchorRef.current;
+        const wraps = wrapsRef.current;
+        if (el && doc.kind === "pdf" && prevZoom.current !== zoom && anchor && wraps?.[anchor.index]) {
+            const w = wraps[anchor.index];
+            el.scrollTop = w.offsetTop + anchor.frac * w.offsetHeight;
             el.scrollLeft *= zoom / prevZoom.current;
         }
         prevZoom.current = zoom;
@@ -53,7 +88,7 @@ export function DocumentView({ doc, annotations, activeId, zoom, scrollRef, nav,
 
     /* ------------------------------------------------------------ highlights */
     useLayoutEffect(() => {
-        const set = { note: [] as Range[], ai: [] as Range[], active: [] as Range[] };
+        const set = { note: [] as Range[], ai: [] as Range[], active: [] as Range[], find: [] as Range[], "find-current": [] as Range[] };
         const textCache = new Map<number, string>();
         for (const a of annotations) {
             const root = roots.current.get(a.anchor.section);
@@ -66,8 +101,15 @@ export function DocumentView({ doc, annotations, activeId, zoom, scrollRef, nav,
             if (!range) continue;
             (a.id === activeId ? set.active : a.kind === "note" ? set.note : set.ai).push(range);
         }
+        if (find) {
+            find.matches.forEach((m, i) => {
+                const root = roots.current.get(m.section);
+                const range = root && rangeFromOffsets(root, m.start, m.end);
+                if (range) (i === find.current ? set["find-current"] : set.find).push(range);
+            });
+        }
         paintHighlights(set);
-    }, [annotations, activeId, rev]);
+    }, [annotations, activeId, rev, find]);
     useEffect(() => clearHighlights, []);
 
     /* ------------------------------------------------------------- selection */
@@ -161,10 +203,13 @@ export function DocumentView({ doc, annotations, activeId, zoom, scrollRef, nav,
             setMenu(null);
             window.clearTimeout(t);
             t = window.setTimeout(() => {
-                const top = el.getBoundingClientRect().top;
+                // The page you're "on" is the one under a reading line a third of the way down the view,
+                // not a sliver of the previous page still peeking in at the top.
+                const box = el.getBoundingClientRect();
+                const line = box.top + box.height / 3;
                 const wraps = el.querySelectorAll<HTMLElement>("[data-section-wrap]");
                 for (const w of wraps) {
-                    if (w.getBoundingClientRect().bottom > top + 40) {
+                    if (w.getBoundingClientRect().bottom > line) {
                         onProgress(Number(w.dataset.sectionWrap));
                         break;
                     }

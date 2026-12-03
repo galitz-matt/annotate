@@ -132,6 +132,11 @@ export async function loadEpub(bytes: Uint8Array, fallbackTitle: string): Promis
         chapters,
         sectionCount: chapters.length,
         sectionLabel: (i) => chapters[i].title.slice(0, 80),
+        domText: async (i) => {
+            const div = document.createElement("div");
+            div.innerHTML = chapters[i].html;
+            return div.textContent ?? "";
+        },
         sectionText: async (i) => {
             const div = document.createElement("div");
             div.innerHTML = chapters[i].html;

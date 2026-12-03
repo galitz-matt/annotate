@@ -1,5 +1,5 @@
 /** Paints annotation ranges using the CSS Custom Highlight API (styled in App.css via ::highlight). */
-export type HighlightSet = { note: Range[]; ai: Range[]; active: Range[] };
+export type HighlightSet = { note: Range[]; ai: Range[]; active: Range[]; find: Range[]; "find-current": Range[] };
 
 export function paintHighlights(set: HighlightSet) {
     for (const [name, ranges] of Object.entries(set)) {
@@ -10,5 +10,5 @@ export function paintHighlights(set: HighlightSet) {
 }
 
 export function clearHighlights() {
-    for (const n of ["note", "ai", "active"]) CSS.highlights.delete(`annot-${n}`);
+    for (const n of ["note", "ai", "active", "find", "find-current"]) CSS.highlights.delete(`annot-${n}`);
 }

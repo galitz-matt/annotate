@@ -12,12 +12,23 @@ type ListProps = {
     annotations: Annotation[];
     activeId: string | null;
     onOpen: (id: string) => void;
+    onExport: () => void;
 };
 
-export function AnnotationList({ doc, annotations, activeId, onOpen }: ListProps) {
+/** Does an annotation match what the user typed? Looks at the passage, the note and the AI conversation. */
+export function matchesQuery(a: Annotation, label: string, q: string): boolean {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return true;
+    const hay = [a.anchor.quote, label, a.note, ...a.messages.map((m) => m.text)].join("\n").toLowerCase();
+    return hay.includes(needle);
+}
+
+export function AnnotationList({ doc, annotations, activeId, onOpen, onExport }: ListProps) {
     const [filter, setFilter] = useState<"all" | "note" | "ai">("all");
+    const [query, setQuery] = useState("");
     const items = annotations
         .filter((a) => filter === "all" || a.kind === filter)
+        .filter((a) => matchesQuery(a, doc.sectionLabel(a.anchor.section), query))
         .sort((a, b) => a.anchor.section - b.anchor.section || a.anchor.start - b.anchor.start);
 
     return (
@@ -29,12 +40,22 @@ export function AnnotationList({ doc, annotations, activeId, onOpen }: ListProps
                     </button>
                 ))}
             </div>
+            {annotations.length > 0 && (
+                <div className="list-tools">
+                    <input type="search" placeholder="Search annotations" value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false} />
+                    <button onClick={onExport} title="Copy all annotations as Markdown">
+                        Copy as Markdown
+                    </button>
+                </div>
+            )}
             <div className="list">
                 {items.length === 0 && (
                     <p className="empty">
                         {annotations.length === 0
                             ? "Select text in the document, then choose Annotate or Ask AI."
-                            : "Nothing in this filter."}
+                            : query.trim()
+                              ? `Nothing matches “${query.trim()}”.`
+                              : "Nothing in this filter."}
                     </p>
                 )}
                 {items.map((a) => {

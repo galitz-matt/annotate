@@ -29,6 +29,7 @@ export async function loadPdf(bytes: Uint8Array, fallbackTitle: string): Promise
     }
     const pageSizes = await measurePages(pdf);
     const cache = new Map<number, Promise<string>>();
+    const domCache = new Map<number, Promise<string>>();
     return {
         kind: "pdf",
         title,
@@ -36,6 +37,18 @@ export async function loadPdf(bytes: Uint8Array, fallbackTitle: string): Promise
         pageSizes,
         sectionCount: pdf.numPages,
         sectionLabel: (i) => `Page ${i + 1}`,
+        // Un-normalised items, matching what pdf.js's text layer puts in the DOM.
+        domText: (i) => {
+            let p = domCache.get(i);
+            if (!p) {
+                p = pdf
+                    .getPage(i + 1)
+                    .then((page) => page.getTextContent({ disableNormalization: true }))
+                    .then((tc) => tc.items.map((it) => ("str" in it ? it.str : "")).join(""));
+                domCache.set(i, p);
+            }
+            return p;
+        },
         sectionText: (i) => {
             let p = cache.get(i);
             if (!p) {

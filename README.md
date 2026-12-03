@@ -7,6 +7,15 @@ A desktop reader (macOS, Apple silicon) for PDF, EPUB and TXT files with notes a
 - **Annotations panel** lists notes and AI chats in document order; click one to jump to its passage. Clicking highlighted text also opens its annotation.
 - **Persistence:** annotations are stored per document, keyed by a hash of the file's contents, so they survive moving/renaming the file. Stored in `~/Library/Application Support/com.matt.annotate/annotations/`. Reading position is remembered too.
 
+## Using it
+
+- **Panel:** collapse or expand the annotations panel with the ⟩ button, the slim rail at the edge, the toolbar button or **⌘\**. Drag its left edge to resize. Whether it is open, and how wide, is remembered.
+- **Find in document:** **⌘F** searches the whole document, shows the match count, highlights every match, and **⌘G** / **⇧⌘G** (or Enter / Shift+Enter) step through them. Esc closes it.
+- **Go to page:** the toolbar shows where you are ("Page 14 / 262"). Click it or press **⌘J**, type a number, press Return.
+- **Zoom:** **⌘+** / **⌘−**, and **⌘0** to fit a PDF to the window (or reset text size).
+- **Annotations:** search them from the panel, delete with an **Undo**, and **Copy as Markdown** to take all notes and AI conversations into another app.
+- **Personalise (Settings → Appearance):** light, dark or match-system theme; accent colour; separate highlight colours for notes and AI chats; font, size and line width for EPUB and text files; and normal, dark or sepia PDF pages. Changes preview live.
+
 ## AI
 
 Ask AI runs a command-line tool you already have installed and signed in, so it uses your existing subscription. Pick one in Settings:

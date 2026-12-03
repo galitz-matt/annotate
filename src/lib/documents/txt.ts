@@ -29,5 +29,6 @@ export function loadTxt(bytes: Uint8Array, title: string): TxtDoc {
         sectionCount: chunks.length,
         sectionLabel: (i) => `Part ${i + 1}`,
         sectionText: async (i) => chunks[i],
+        domText: async (i) => chunks[i],
     };
 }
